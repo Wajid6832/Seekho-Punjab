@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Seekho Punjab favicon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)" />
+  <path d="M16 22.5C16 19.46 18.46 17 21.5 17H42.5C45.54 17 48 19.46 48 22.5V42.5C48 45.54 45.54 48 42.5 48H21.5C18.46 48 16 45.54 16 42.5V22.5Z" fill="#ecfdf5" opacity="0.95"/>
+  <path d="M24 26H40V30H24V26ZM24 34H35V38H24V34Z" fill="#047857"/>
+</svg>
