@@ -4,14 +4,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { CreditCard, Smartphone, Wallet, CheckCircle, Lock, ArrowLeft } from 'lucide-react'
 import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
+import { useCartStore } from '../store/cartStore'
 import toast from 'react-hot-toast'
 
-const API_URL = 'http://localhost:5000/api'
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 
 export default function Checkout() {
   const { courseId } = useParams()
   const navigate = useNavigate()
   const token = useAuthStore(state => state.token)
+  const removeFromCart = useCartStore(state => state.removeFromCart)
+  const syncCartItems = useCartStore(state => state.syncCartItems)
   const [course, setCourse] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState(null)
   const [step, setStep] = useState(1)
@@ -34,8 +37,10 @@ export default function Checkout() {
       const res = await axios.get(`${API_URL}/courses/${courseId}`)
       setCourse(res.data)
     } catch (error) {
-      toast.error('Course not found')
-      navigate('/courses')
+      removeFromCart(courseId)
+      await syncCartItems()
+      toast.error('This course is no longer available. It was removed from your cart.')
+      navigate('/cart')
     }
   }
 

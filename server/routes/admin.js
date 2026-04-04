@@ -1,0 +1,172 @@
+import express from 'express';
+import User from '../models/User.js';
+import Course from '../models/Course.js';
+import Order from '../models/Order.js';
+import Testimonial from '../models/Testimonial.js';
+import { auth, adminOnly } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Get Dashboard Stats
+router.get('/stats', auth, adminOnly, async (req, res) => {
+  try {
+    const totalUsers = await User.countDocuments();
+    const totalCourses = await Course.countDocuments();
+    const totalOrders = await Order.countDocuments({ paymentStatus: 'completed' });
+    
+    const revenue = await Order.aggregate([
+      { $match: { paymentStatus: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } }
+    ]);
+    
+    const monthlyRevenue = await Order.aggregate([
+      { $match: { paymentStatus: 'completed' } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+          revenue: { $sum: '$amount' }
+        }
+      },
+      { $sort: { _id: -1 } },
+      { $limit: 6 }
+    ]);
+    
+    res.json({
+      totalUsers,
+      totalCourses,
+      totalOrders,
+      totalRevenue: revenue[0]?.total || 0,
+      monthlyRevenue
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get All Users
+router.get('/users', auth, adminOnly, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get Pending Courses (For Approval)
+router.get('/pending-courses', auth, adminOnly, async (req, res) => {
+  try {
+    const courses = await Course.find({ isApproved: false })
+      .populate('instructor', 'name email');
+    res.json(courses);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get All Courses (Admin)
+router.get('/courses', auth, adminOnly, async (req, res) => {
+  try {
+    const courses = await Course.find()
+      .populate('instructor', 'name email');
+    res.json(courses);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Approve Course
+router.put('/approve-course/:id', auth, adminOnly, async (req, res) => {
+  try {
+    const course = await Course.findByIdAndUpdate(
+      req.params.id,
+      { isApproved: true, isPublished: true },
+      { new: true }
+    );
+    res.json(course);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Update Course (Admin)
+router.put('/courses/:id', auth, adminOnly, async (req, res) => {
+  try {
+    const updates = { ...req.body }
+    delete updates.instructor
+
+    const course = await Course.findByIdAndUpdate(req.params.id, updates, { new: true })
+    if (!course) return res.status(404).json({ message: 'Course not found' })
+    res.json(course)
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get All Orders
+router.get('/orders', auth, adminOnly, async (req, res) => {
+  try {
+    const orders = await Order.find()
+      .populate('user', 'name email')
+      .populate('course', 'title')
+      .sort({ createdAt: -1 });
+    res.json(orders);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get All Testimonials (Admin)
+router.get('/testimonials', auth, adminOnly, async (req, res) => {
+  try {
+    const testimonials = await Testimonial.find()
+      .populate('user', 'name email')
+      .populate('course', 'title')
+      .sort({ createdAt: -1 });
+    res.json(testimonials);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Approve Testimonial
+router.put('/testimonials/:id/approve', auth, adminOnly, async (req, res) => {
+  try {
+    const testimonial = await Testimonial.findByIdAndUpdate(
+      req.params.id,
+      { status: 'approved', isApproved: true },
+      { new: true }
+    );
+    if (!testimonial) return res.status(404).json({ message: 'Testimonial not found' });
+    res.json(testimonial);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Reject Testimonial
+router.put('/testimonials/:id/reject', auth, adminOnly, async (req, res) => {
+  try {
+    const testimonial = await Testimonial.findByIdAndUpdate(
+      req.params.id,
+      { status: 'rejected', isApproved: false },
+      { new: true }
+    );
+    if (!testimonial) return res.status(404).json({ message: 'Testimonial not found' });
+    res.json(testimonial);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Delete User
+router.delete('/users/:id', auth, adminOnly, async (req, res) => {
+  try {
+    await User.findByIdAndDelete(req.params.id);
+    res.json({ message: 'User deleted' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+export default router;

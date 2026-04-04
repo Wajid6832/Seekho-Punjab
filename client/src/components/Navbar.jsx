@@ -1,22 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, BookOpen, LogOut, LayoutDashboard, ShoppingCart, Settings } from 'lucide-react'
+import { Menu, X, BookOpen, LogOut, LayoutDashboard, ShoppingCart, Settings, Search } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { useCartStore } from '../store/cartStore'
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
   const profileMenuRef = useRef(null)
-  const { user, isAuthenticated, logout, isAdmin } = useAuthStore()
+  const { user, isAuthenticated, logout, isAdmin } = useAuthStore((state) => ({
+    user: state.user,
+    isAuthenticated: state.isAuthenticated,
+    logout: state.logout,
+    isAdmin: state.isAdmin
+  }))
   const cartCount = useCartStore((state) => state.items.length)
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (location.pathname === '/courses') {
+      setSearchTerm(searchParams.get('search') || '')
+      return
+    }
+
+    setSearchTerm('')
+  }, [location.pathname, searchParams])
 
   const handleLogout = () => {
     setIsProfileMenuOpen(false)
     logout()
     navigate('/')
+  }
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault()
+
+    const nextSearch = searchTerm.trim()
+    if (!nextSearch) {
+      navigate('/courses')
+      setIsOpen(false)
+      return
+    }
+
+    navigate(`/courses?search=${encodeURIComponent(nextSearch)}`)
+    setIsOpen(false)
   }
 
   useEffect(() => {
@@ -37,7 +68,8 @@ export default function Navbar() {
     { name: 'Contact', path: '/contact' },
   ]
 
-  const visibleNavLinks = isAdmin()
+  const isAdminUser = isAdmin && typeof isAdmin === 'function' ? isAdmin() : false
+  const visibleNavLinks = isAdminUser
     ? navLinks.filter((link) => link.name === 'Courses')
     : navLinks
 
@@ -60,8 +92,8 @@ export default function Navbar() {
             <span className="text-2xl font-bold gradient-text">Seekho Punjab</span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-8">
-            {visibleNavLinks.map((link) => (
+          <div className="hidden md:flex items-center gap-6">
+            {(visibleNavLinks || []).map((link) => (
               <Link
                 key={link.name}
                 to={link.path}
@@ -71,6 +103,19 @@ export default function Navbar() {
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary-500 transition-all group-hover:w-full" />
               </Link>
             ))}
+
+            <form onSubmit={handleSearchSubmit} className="flex items-center">
+              <div className="flex items-center gap-2 rounded-full border border-primary-200 bg-white/90 px-4 py-2 shadow-sm focus-within:border-primary-400">
+                <Search className="w-4 h-4 text-primary-500" />
+                <input
+                  type="search"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Search courses"
+                  className="w-44 bg-transparent text-sm text-primary-800 placeholder:text-primary-400 focus:outline-none"
+                />
+              </div>
+            </form>
 
             <div className="flex items-center gap-4">
               {!isAdmin() && (
@@ -200,7 +245,18 @@ export default function Navbar() {
             className="md:hidden bg-white border-t border-primary-100"
           >
             <div className="px-4 py-6 space-y-4">
-              {visibleNavLinks.map((link) => (
+              <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 rounded-full border border-primary-200 px-4 py-3">
+                <Search className="w-5 h-5 text-primary-500" />
+                <input
+                  type="search"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Search courses"
+                  className="w-full bg-transparent text-primary-800 placeholder:text-primary-400 focus:outline-none"
+                />
+              </form>
+
+              {(visibleNavLinks || []).map((link) => (
                 <Link
                   key={link.name}
                   to={link.path}
@@ -210,7 +266,7 @@ export default function Navbar() {
                   {link.name}
                 </Link>
               ))}
-              {!isAdmin() && (
+              {!isAdminUser && (
                 <Link
                   to="/cart"
                   onClick={() => setIsOpen(false)}

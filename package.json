@@ -7,8 +7,11 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n server,client \"npm run start:server\" \"npm run start:client\"",
+    "build": "npm run build:client",
+    "build:client": "npm --workspace client run build",
     "start:client": "npm --workspace client run dev",
-    "start:server": "npm --workspace server run dev"
+    "start:server": "npm --workspace server run dev",
+    "start": "npm --workspace server run start"
   },
   "dependencies": {
     "express-session": "^1.19.0"

@@ -26,7 +26,7 @@ function App() {
 
   useEffect(() => {
     initializeAuth()
-  }, [])
+  }, [initializeAuth])
 
   return (
     <div className="min-h-screen bg-primary-50">

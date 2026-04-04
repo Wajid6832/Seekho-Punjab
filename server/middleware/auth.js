@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
+const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'admin@seekhopunjab.com').toLowerCase();
+const isMasterAdmin = (user) => user?.role === 'admin' && String(user.email || '').trim().toLowerCase() === MASTER_ADMIN_EMAIL;
+
 export const auth = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
@@ -18,8 +21,8 @@ export const auth = async (req, res, next) => {
 };
 
 export const adminOnly = (req, res, next) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Admin access required' });
+  if (!isMasterAdmin(req.user)) {
+    return res.status(403).json({ message: 'Only the master admin account can access the admin panel' });
   }
   next();
 };

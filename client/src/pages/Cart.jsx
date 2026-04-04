@@ -1,13 +1,27 @@
+import { useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useCartStore } from '../store/cartStore'
 import { Trash2, ShoppingCart } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 export default function Cart() {
   const items = useCartStore((state) => state.items)
   const removeFromCart = useCartStore((state) => state.removeFromCart)
   const clearCart = useCartStore((state) => state.clearCart)
   const getTotal = useCartStore((state) => state.getTotal)
+  const syncCartItems = useCartStore((state) => state.syncCartItems)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const syncCart = async () => {
+      const result = await syncCartItems()
+      if (result.success && result.removedCount > 0) {
+        toast('Unavailable courses were removed from your cart.')
+      }
+    }
+
+    syncCart()
+  }, [syncCartItems])
 
   return (
     <div className="min-h-screen pt-24 pb-16 bg-primary-50">
@@ -43,7 +57,7 @@ export default function Cart() {
         ) : (
           <div className="space-y-6">
             {items.map((course) => (
-              <div key={course._id} className="rounded-3xl bg-white p-6 shadow-sm flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div key={course._id || course.id} className="rounded-3xl bg-white p-6 shadow-sm flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-start gap-4">
                   <img
                     src={course.thumbnail || '/placeholder-course.jpg'}
@@ -58,13 +72,13 @@ export default function Cart() {
                 </div>
                 <div className="flex flex-wrap gap-3 items-center">
                   <Link
-                    to={`/checkout/${course._id}`}
+                    to={`/checkout/${course._id || course.id}`}
                     className="rounded-full bg-primary-600 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-700"
                   >
                     Checkout
                   </Link>
                   <button
-                    onClick={() => removeFromCart(course._id)}
+                    onClick={() => removeFromCart(course._id || course.id)}
                     className="inline-flex items-center gap-2 rounded-full border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
                   >
                     <Trash2 className="w-4 h-4" /> Remove
@@ -79,7 +93,7 @@ export default function Cart() {
                 <p className="text-3xl font-bold text-primary-900">PKR {getTotal()}</p>
               </div>
               <button
-                onClick={() => navigate(`/checkout/${items[0]._id}`)}
+                onClick={() => navigate(`/checkout/${items[0]._id || items[0].id}`)}
                 className="rounded-full bg-primary-600 px-6 py-4 text-sm font-semibold text-white hover:bg-primary-700"
               >
                 Checkout first item

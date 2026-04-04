@@ -8,7 +8,7 @@ import { useCartStore } from '../store/cartStore'
 import { useAuthStore } from '../store/authStore'
 import Chatbot from '../components/Chatbot'
 
-const API_URL = 'http://localhost:5000/api'
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 const TESTIMONIAL_TARGET_COUNT = 7
 const COMPLETED_COURSE_LIST = [
   '100 Days of Code: Python Pro Bootcamp',
@@ -19,7 +19,14 @@ const COMPLETED_COURSE_LIST = [
   'Machine Learning A-Z: AI, Python & R',
   'Python for Data Science & Machine Learning Bootcamp',
   'The Data Science Course: Complete Bootcamp',
-  'Hands-On Artificial Neural Networks'
+  'Hands-On Artificial Neural Networks',
+  'UI/UX Design Fundamentals',
+  'Digital Marketing Mastery',
+  'Freelancing for Beginners',
+  'Graphic Design with Canva',
+  'Advanced React Projects',
+  'Node.js API Development',
+  'Cyber Security Basics'
 ]
 const HOT_NOW_COURSES = [
   {
@@ -35,6 +42,10 @@ const HOT_NOW_COURSES = [
 ]
 
 const HOT_NOW_DISCOUNT_SECONDS = 120
+const getHotNowPopupSeenKey = (user) => {
+  const email = String(user?.email || '').trim().toLowerCase()
+  return email ? `hot_now_popup_seen:${email}` : 'hot_now_popup_seen:guest'
+}
 
 const formatCountdown = (seconds) => {
   const mins = Math.floor(seconds / 60)
@@ -44,7 +55,7 @@ const formatCountdown = (seconds) => {
 
 export default function Home() {
   const [featuredCourses, setFeaturedCourses] = useState([])
-  const [showHotNowPopup, setShowHotNowPopup] = useState(true)
+  const [showHotNowPopup, setShowHotNowPopup] = useState(false)
   const [hotNowCourseLinks, setHotNowCourseLinks] = useState({})
   const [hotNowActiveIndex, setHotNowActiveIndex] = useState(0)
   const [hotNowDiscountSeconds, setHotNowDiscountSeconds] = useState(HOT_NOW_DISCOUNT_SECONDS)
@@ -139,6 +150,7 @@ export default function Home() {
 
     localStorage.setItem(storageKey, String(nextIndex))
     setRecentlyCompletedCourse(COMPLETED_COURSE_LIST[nextIndex])
+
   }, [])
 
   useEffect(() => {
@@ -148,6 +160,21 @@ export default function Home() {
         name: prev.name || user.name || '',
       }))
     }
+  }, [isAuthenticated, user])
+
+  useEffect(() => {
+    const popupSeenKey = getHotNowPopupSeenKey(isAuthenticated ? user : null)
+    const hasSeenPopup = localStorage.getItem(popupSeenKey) === 'true'
+
+    if (hasSeenPopup) {
+      setShowHotNowPopup(false)
+      return
+    }
+
+    localStorage.setItem(popupSeenKey, 'true')
+    setHotNowDiscountSeconds(HOT_NOW_DISCOUNT_SECONDS)
+    setHotNowActiveIndex(0)
+    setShowHotNowPopup(true)
   }, [isAuthenticated, user])
 
   useEffect(() => {
@@ -491,13 +518,15 @@ export default function Home() {
                   alt="Students learning"
                   className="rounded-2xl w-full"
                 />
-                <div className="absolute -bottom-6 -left-6 bg-white rounded-2xl shadow-xl p-4 flex items-center gap-3">
-                  <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                    <CheckCircle className="w-6 h-6 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-primary-900">Course Completed!</p>
-                    <p className="text-sm text-primary-600">{recentlyCompletedCourse}</p>
+                <div className="absolute -bottom-6 -left-6 w-[min(92vw,34rem)] rounded-2xl bg-white shadow-xl p-4">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                      <CheckCircle className="w-6 h-6 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-primary-900">Course Completed!</p>
+                      <p className="text-sm text-primary-600">{recentlyCompletedCourse}</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -560,8 +589,16 @@ export default function Home() {
             viewport={{ once: true }}
             className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
           >
-            {featuredCourses.map((course, index) => (
-              <CourseCard key={course._id} course={course} index={index} />
+            {(featuredCourses || []).map((course, index) => (
+              <CourseCard
+                key={course._id}
+                course={course}
+                index={index}
+                onAddToCart={() => {
+                  addToCart(course)
+                  toast.success('Course added to cart')
+                }}
+              />
             ))}
           </motion.div>
 
@@ -598,7 +635,7 @@ export default function Home() {
             viewport={{ once: true }}
             className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
           >
-            {visibleTestimonials.map((person, offset) => (
+            {(visibleTestimonials || []).map((person, offset) => (
               <motion.article
                 key={`${person._id || person.name}-${(testimonialStartIndex + offset) % testimonialCount}`}
                 variants={itemVariants}
@@ -661,7 +698,7 @@ export default function Home() {
                       className="w-full px-4 py-3 border border-primary-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
                       required
                     >
-                      {eligibleCourses.map((course) => (
+                      {(eligibleCourses || []).map((course) => (
                         <option key={course._id} value={course._id}>{course.title}</option>
                       ))}
                     </select>
@@ -754,7 +791,7 @@ export default function Home() {
   )
 }
 
-function CourseCard({ course, index }) {
+function CourseCard({ course, index, onAddToCart }) {
   return (
     <motion.div
       variants={{
@@ -809,10 +846,7 @@ function CourseCard({ course, index }) {
           </Link>
           <button
             type="button"
-            onClick={() => {
-              addToCart(course)
-              toast.success('Course added to cart')
-            }}
+            onClick={onAddToCart}
             className="inline-flex items-center justify-center rounded-full bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700"
           >
             Add to Cart

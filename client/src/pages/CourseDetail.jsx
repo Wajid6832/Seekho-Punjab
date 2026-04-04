@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import { ArrowLeft, Star, Layers, PlayCircle, User, Lock, Unlock } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-const API_URL = 'http://localhost:5000/api'
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 
 const formatDuration = (minutes) => {
   if (!minutes) return '0m'
