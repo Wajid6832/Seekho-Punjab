@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, default: '' },
   password: { type: String },
   avatar: { type: String, default: '' },
+  bio: { type: String, default: '' },
   selfieImage: { type: String, default: '' },
   selfieVerifiedAt: { type: Date },
   role: { type: String, enum: ['student', 'instructor', 'admin'], default: 'student' },

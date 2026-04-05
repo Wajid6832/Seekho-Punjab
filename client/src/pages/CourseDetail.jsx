@@ -167,6 +167,10 @@ export default function CourseDetail() {
     return null
   }
 
+  const instructorDisplayName = course.instructorName || course.instructor?.name || 'Instructor'
+  const instructorDisplayAvatar = course.instructorAvatar || course.instructor?.avatar || ''
+  const instructorDisplayBio = course.instructor?.bio || ''
+
   return (
     <div className="min-h-screen pt-24 pb-16 bg-primary-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -362,16 +366,24 @@ export default function CourseDetail() {
               <aside className="space-y-6">
                 <div className="rounded-3xl bg-white p-8 shadow-sm">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-primary-100 text-primary-700 text-xl font-bold">
-                      {course.instructor?.name?.[0] || 'I'}
-                    </div>
+                    {instructorDisplayAvatar ? (
+                      <img
+                        src={instructorDisplayAvatar}
+                        alt={instructorDisplayName}
+                        className="h-16 w-16 rounded-3xl object-cover border border-primary-200"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-primary-100 text-primary-700 text-xl font-bold">
+                        {instructorDisplayName?.[0] || 'I'}
+                      </div>
+                    )}
                     <div>
                       <p className="text-sm text-primary-500">Instructor</p>
-                      <h3 className="text-lg font-semibold text-primary-900">{course.instructor?.name || 'Instructor'}</h3>
+                      <h3 className="text-lg font-semibold text-primary-900">{instructorDisplayName}</h3>
                     </div>
                   </div>
-                  {course.instructor?.bio && (
-                    <p className="mt-4 text-sm text-primary-600">{course.instructor.bio}</p>
+                  {instructorDisplayBio && (
+                    <p className="mt-4 text-sm text-primary-600">{instructorDisplayBio}</p>
                   )}
                   <div className="mt-6 grid gap-3">
                     <div className="rounded-2xl bg-primary-50 px-4 py-3 text-sm text-primary-700">

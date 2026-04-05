@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Play, Star, Users, Award, BookOpen, CheckCircle, ArrowRight, Sparkles, Quote, ChevronLeft, ChevronRight, X } from 'lucide-react'
@@ -10,6 +10,25 @@ import Chatbot from '../components/Chatbot'
 
 const API_URL = import.meta.env.VITE_API_URL || '/api'
 const TESTIMONIAL_TARGET_COUNT = 7
+const HOME_STATS_ANIMATION_KEY = 'home_stats_animation_seen'
+const FINAL_STATS = {
+  students: '1000+',
+  courses: '50+',
+  instructors: '10+',
+  rating: '4.9'
+}
+const INITIAL_STATS = {
+  students: '0+',
+  courses: '0+',
+  instructors: '0+',
+  rating: '0.0'
+}
+const STATS_ANIMATION_CONFIG = [
+  { key: 'students', target: 1000, decimals: 0, suffix: '+' },
+  { key: 'courses', target: 50, decimals: 0, suffix: '+' },
+  { key: 'instructors', target: 10, decimals: 0, suffix: '+' },
+  { key: 'rating', target: 4.9, decimals: 1, suffix: '' }
+]
 const COMPLETED_COURSE_LIST = [
   '100 Days of Code: Python Pro Bootcamp',
   'The Complete JavaScript Course',
@@ -42,9 +61,33 @@ const HOT_NOW_COURSES = [
 ]
 
 const HOT_NOW_DISCOUNT_SECONDS = 120
+const HOME_POPUP_VISIT_TARGET = 3
+const CERTIFICATION_HIGHLIGHTS = [
+  {
+    title: 'Industry-Ready Certificates',
+    description: 'Receive completion certificates designed to showcase practical skills for jobs, freelancing profiles, and client proposals.',
+    badge: 'Verified'
+  },
+  {
+    title: 'Shareable Achievement Proof',
+    description: 'Add your certifications to LinkedIn, portfolios, and CVs to make your progress visible and credible.',
+    badge: 'Portfolio Boost'
+  },
+  {
+    title: 'Skill-Focused Recognition',
+    description: 'Each certificate reflects the exact learning path you completed, so your achievements stay relevant to your career goals.',
+    badge: 'Career Ready'
+  }
+]
+
 const getHotNowPopupSeenKey = (user) => {
   const email = String(user?.email || '').trim().toLowerCase()
   return email ? `hot_now_popup_seen:${email}` : 'hot_now_popup_seen:guest'
+}
+
+const getHotNowPopupVisitCountKey = (user) => {
+  const email = String(user?.email || '').trim().toLowerCase()
+  return email ? `hot_now_popup_visits:${email}` : 'hot_now_popup_visits:guest'
 }
 
 const formatCountdown = (seconds) => {
@@ -54,6 +97,7 @@ const formatCountdown = (seconds) => {
 }
 
 export default function Home() {
+  const hasSeenStatsAnimation = typeof window !== 'undefined' && localStorage.getItem(HOME_STATS_ANIMATION_KEY) === 'true'
   const [featuredCourses, setFeaturedCourses] = useState([])
   const [showHotNowPopup, setShowHotNowPopup] = useState(false)
   const [hotNowCourseLinks, setHotNowCourseLinks] = useState({})
@@ -62,12 +106,7 @@ export default function Home() {
   const [recentlyCompletedCourse, setRecentlyCompletedCourse] = useState(COMPLETED_COURSE_LIST[0])
   const [testimonialStartIndex, setTestimonialStartIndex] = useState(0)
   const [testimonialVisibleCount, setTestimonialVisibleCount] = useState(3)
-  const [stats, setStats] = useState({
-    students: '1000+',
-    courses: '50+',
-    instructors: '10+',
-    rating: '4.9'
-  })
+  const [stats, setStats] = useState(hasSeenStatsAnimation ? FINAL_STATS : INITIAL_STATS)
   const [testimonials, setTestimonials] = useState([])
   const [eligibleCourses, setEligibleCourses] = useState([])
   const [testimonialForm, setTestimonialForm] = useState({
@@ -79,6 +118,8 @@ export default function Home() {
     courseId: ''
   })
   const [isSubmittingTestimonial, setIsSubmittingTestimonial] = useState(false)
+  const statsSectionRef = useRef(null)
+  const hasAnimatedStatsRef = useRef(hasSeenStatsAnimation)
   const defaultTestimonials = [
     {
       name: 'Ayesha Khan',
@@ -164,9 +205,19 @@ export default function Home() {
 
   useEffect(() => {
     const popupSeenKey = getHotNowPopupSeenKey(isAuthenticated ? user : null)
+    const popupVisitCountKey = getHotNowPopupVisitCountKey(isAuthenticated ? user : null)
     const hasSeenPopup = localStorage.getItem(popupSeenKey) === 'true'
+    const currentVisitCount = parseInt(localStorage.getItem(popupVisitCountKey) || '0', 10)
+    const nextVisitCount = Number.isNaN(currentVisitCount) ? 1 : currentVisitCount + 1
+
+    localStorage.setItem(popupVisitCountKey, String(nextVisitCount))
 
     if (hasSeenPopup) {
+      setShowHotNowPopup(false)
+      return
+    }
+
+    if (nextVisitCount < HOME_POPUP_VISIT_TARGET) {
       setShowHotNowPopup(false)
       return
     }
@@ -226,6 +277,71 @@ export default function Home() {
     window.addEventListener('resize', updateVisibleTestimonials)
 
     return () => window.removeEventListener('resize', updateVisibleTestimonials)
+  }, [])
+
+  useEffect(() => {
+    if (hasAnimatedStatsRef.current) {
+      setStats(FINAL_STATS)
+      return
+    }
+
+    let animationFrameId = null
+    let startTime = null
+
+    const animateStats = (timestamp) => {
+      if (!startTime) {
+        startTime = timestamp
+      }
+
+      const duration = 1800
+      const progress = Math.min((timestamp - startTime) / duration, 1)
+      const easedProgress = 1 - Math.pow(1 - progress, 3)
+
+      const nextStats = STATS_ANIMATION_CONFIG.reduce((acc, item) => {
+        const currentValue = item.target * easedProgress
+        const roundedValue = item.decimals > 0
+          ? currentValue.toFixed(item.decimals)
+          : Math.floor(currentValue).toString()
+
+        acc[item.key] = `${roundedValue}${item.suffix}`
+        return acc
+      }, {})
+
+      setStats(nextStats)
+
+      if (progress < 1) {
+        animationFrameId = window.requestAnimationFrame(animateStats)
+        return
+      }
+
+      setStats(FINAL_STATS)
+      hasAnimatedStatsRef.current = true
+      localStorage.setItem(HOME_STATS_ANIMATION_KEY, 'true')
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry?.isIntersecting || hasAnimatedStatsRef.current) {
+          return
+        }
+
+        animationFrameId = window.requestAnimationFrame(animateStats)
+        observer.disconnect()
+      },
+      { threshold: 0.35 }
+    )
+
+    if (statsSectionRef.current) {
+      observer.observe(statsSectionRef.current)
+    }
+
+    return () => {
+      observer.disconnect()
+      if (animationFrameId) {
+        window.cancelAnimationFrame(animationFrameId)
+      }
+    }
   }, [])
 
   const fetchFeaturedCourses = async () => {
@@ -535,7 +651,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-20 bg-primary-900 text-white relative overflow-hidden">
+      <section ref={statsSectionRef} className="py-20 bg-primary-900 text-white relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-full h-full bg-[url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.4\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]" />
         </div>
@@ -786,12 +902,83 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[1.1fr_1.4fr] lg:items-center">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+            >
+              <div className="inline-flex items-center gap-2 rounded-full bg-primary-100 px-4 py-2 text-sm font-semibold text-primary-700">
+                <Award className="h-4 w-4" />
+                Certification Section
+              </div>
+              <h2 className="mt-5 text-4xl font-bold text-primary-900">Earn Certificates That Strengthen Your Profile</h2>
+              <p className="mt-5 max-w-xl text-lg text-primary-600">
+                Complete your learning path and get certificates you can showcase for internships, client work, freelance marketplaces, and job applications.
+              </p>
+
+              <div className="mt-8 space-y-4">
+                {[
+                  'Certificate-ready course completion milestones',
+                  'Useful for CVs, LinkedIn, and student portfolios',
+                  'Designed to make practical skill progress visible'
+                ].map((item) => (
+                  <div key={item} className="flex items-start gap-3 rounded-2xl bg-primary-50 px-4 py-4 text-primary-700">
+                    <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-600" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Link
+                to="/courses"
+                className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary-600 px-6 py-3 font-semibold text-white hover:bg-primary-700"
+              >
+                Explore Courses
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </motion.div>
+
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              className="grid gap-5 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3"
+            >
+              {CERTIFICATION_HIGHLIGHTS.map((item) => (
+                <motion.article
+                  key={item.title}
+                  variants={itemVariants}
+                  className="rounded-3xl border border-primary-100 bg-gradient-to-b from-primary-50 to-white p-6 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white">
+                      <Award className="h-6 w-6" />
+                    </div>
+                    <span className="rounded-full bg-primary-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary-700">
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-xl font-semibold text-primary-900">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-6 text-primary-600">{item.description}</p>
+                </motion.article>
+              ))}
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
       <Chatbot />
     </div>
   )
 }
 
 function CourseCard({ course, index, onAddToCart }) {
+  const instructorDisplayName = course.instructorName || course.instructor?.name || 'Instructor'
+
   return (
     <motion.div
       variants={{
@@ -817,7 +1004,7 @@ function CourseCard({ course, index, onAddToCart }) {
       
       <div className="p-6">
         <h3 className="text-xl font-bold text-primary-900 mb-2 line-clamp-2">{course.title}</h3>
-        <p className="text-primary-600 text-sm mb-4">{course.instructor?.name}</p>
+        <p className="text-primary-600 text-sm mb-4">{instructorDisplayName}</p>
         
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">

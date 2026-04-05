@@ -28,6 +28,8 @@ export default function Checkout() {
     easyOtp: ''
   })
 
+  const instructorDisplayName = course?.instructorName || course?.instructor?.name || 'Instructor'
+
   useEffect(() => {
     fetchCourse()
   }, [courseId])
@@ -283,7 +285,7 @@ export default function Checkout() {
                 />
                 <div>
                   <h4 className="font-semibold text-primary-900 line-clamp-2">{course.title}</h4>
-                  <p className="text-sm text-primary-500">{course.instructor?.name}</p>
+                  <p className="text-sm text-primary-500">{instructorDisplayName}</p>
                 </div>
               </div>
 

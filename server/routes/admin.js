@@ -103,6 +103,47 @@ router.put('/courses/:id', auth, adminOnly, async (req, res) => {
   }
 });
 
+// Update Instructor Profile (Admin)
+router.put('/instructors/:id', auth, adminOnly, async (req, res) => {
+  try {
+    const { name, avatar, bio } = req.body;
+
+    const instructor = await User.findOne({ _id: req.params.id, role: 'instructor' });
+    if (!instructor) {
+      return res.status(404).json({ message: 'Instructor not found' });
+    }
+
+    if (typeof name === 'string') {
+      instructor.name = name.trim();
+    }
+
+    if (typeof avatar === 'string') {
+      instructor.avatar = avatar.trim();
+    }
+
+    if (typeof bio === 'string') {
+      instructor.bio = bio.trim();
+    }
+
+    if (!instructor.name) {
+      return res.status(400).json({ message: 'Instructor name is required' });
+    }
+
+    await instructor.save();
+
+    res.json({
+      _id: instructor._id,
+      name: instructor.name,
+      email: instructor.email,
+      avatar: instructor.avatar,
+      bio: instructor.bio,
+      role: instructor.role
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Get All Orders
 router.get('/orders', auth, adminOnly, async (req, res) => {
   try {

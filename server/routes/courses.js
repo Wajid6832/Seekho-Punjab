@@ -71,9 +71,14 @@ router.get('/:id/check-access', auth, async (req, res) => {
 
 router.post('/', auth, async (req, res) => {
   try {
+    const { instructorName, instructorAvatar, ...coursePayload } = req.body;
+    const creator = await User.findById(req.user.id).select('name avatar');
+
     const course = await Course.create({
-      ...req.body,
-      instructor: req.user.id
+      ...coursePayload,
+      instructor: req.user.id,
+      instructorName: (typeof instructorName === 'string' && instructorName.trim()) || creator?.name || '',
+      instructorAvatar: (typeof instructorAvatar === 'string' && instructorAvatar.trim()) || creator?.avatar || ''
     });
     res.status(201).json(course);
   } catch (error) {

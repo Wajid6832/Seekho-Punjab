@@ -10,9 +10,12 @@ export default function EditCourse() {
   const { id } = useParams()
   const navigate = useNavigate()
   const token = useAuthStore(state => state.token)
+  const user = useAuthStore(state => state.user)
   const [formData, setFormData] = useState({
     title: '',
     subtitle: '',
+    instructorName: '',
+    instructorAvatar: '',
     description: '',
     thumbnail: '',
     category: '',
@@ -41,6 +44,7 @@ export default function EditCourse() {
     ]
   })
   const [thumbnailPreview, setThumbnailPreview] = useState('')
+  const [instructorAvatarPreview, setInstructorAvatarPreview] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
@@ -51,6 +55,8 @@ export default function EditCourse() {
         setFormData({
           title: course.title || '',
           subtitle: course.subtitle || '',
+          instructorName: course.instructorName || course.instructor?.name || '',
+          instructorAvatar: course.instructorAvatar || course.instructor?.avatar || '',
           description: course.description || '',
           thumbnail: course.thumbnail || '',
           category: course.category || '',
@@ -79,6 +85,7 @@ export default function EditCourse() {
           ]
         })
         setThumbnailPreview(course.thumbnail || '')
+        setInstructorAvatarPreview(course.instructorAvatar || course.instructor?.avatar || '')
       } catch (error) {
         toast.error('Unable to load course details')
       }
@@ -101,6 +108,19 @@ export default function EditCourse() {
       const dataUrl = reader.result
       setFormData((prev) => ({ ...prev, thumbnail: dataUrl }))
       setThumbnailPreview(dataUrl)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleInstructorAvatarChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result
+      setFormData((prev) => ({ ...prev, instructorAvatar: dataUrl }))
+      setInstructorAvatarPreview(dataUrl)
     }
     reader.readAsDataURL(file)
   }
@@ -237,6 +257,8 @@ export default function EditCourse() {
       const payload = {
         title: formData.title,
         subtitle: formData.subtitle,
+        instructorName: formData.instructorName,
+        instructorAvatar: formData.instructorAvatar,
         description: formData.description,
         thumbnail: formData.thumbnail,
         category: formData.category,
@@ -304,6 +326,54 @@ export default function EditCourse() {
                 />
               </label>
             </div>
+
+            {user?.role === 'admin' && (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-sm font-medium text-primary-700">Instructor Name</span>
+                  <input
+                    name="instructorName"
+                    value={formData.instructorName}
+                    onChange={handleChange}
+                    placeholder="Hot Now Instructor"
+                    className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-primary-700">Instructor Picture URL</span>
+                  <input
+                    name="instructorAvatar"
+                    value={formData.instructorAvatar}
+                    onChange={(e) => {
+                      const nextAvatar = e.target.value
+                      setFormData((prev) => ({ ...prev, instructorAvatar: nextAvatar }))
+                      setInstructorAvatarPreview(nextAvatar)
+                    }}
+                    placeholder="https://example.com/instructor.jpg"
+                    className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                  />
+                </label>
+              </div>
+            )}
+
+            {user?.role === 'admin' && (
+              <label className="block">
+                <span className="text-sm font-medium text-primary-700">Upload Instructor Picture</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleInstructorAvatarChange}
+                  className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                />
+                {(instructorAvatarPreview || formData.instructorAvatar) && (
+                  <img
+                    src={instructorAvatarPreview || formData.instructorAvatar}
+                    alt="Instructor preview"
+                    className="mt-4 h-24 w-24 rounded-2xl object-cover border border-primary-200"
+                  />
+                )}
+              </label>
+            )}
 
             <label className="block">
               <span className="text-sm font-medium text-primary-700">Description</span>

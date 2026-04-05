@@ -28,6 +28,8 @@ const courseSchema = new mongoose.Schema({
   price: { type: Number, required: true },
   discountPrice: { type: Number },
   instructor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  instructorName: { type: String, default: '' },
+  instructorAvatar: { type: String, default: '' },
   sections: [sectionSchema],
   totalDuration: { type: Number, default: 0 },
   totalLectures: { type: Number, default: 0 },

@@ -9,9 +9,12 @@ const API_URL = import.meta.env.VITE_API_URL || '/api'
 export default function AddCourse() {
   const navigate = useNavigate()
   const token = useAuthStore((state) => state.token)
+  const user = useAuthStore((state) => state.user)
   const [formData, setFormData] = useState({
     title: '',
     subtitle: '',
+    instructorName: '',
+    instructorAvatar: '',
     description: '',
     thumbnail: '',
     category: '',
@@ -40,6 +43,7 @@ export default function AddCourse() {
     ]
   })
   const [thumbnailPreview, setThumbnailPreview] = useState('')
+  const [instructorAvatarPreview, setInstructorAvatarPreview] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleChange = (e) => {
@@ -56,6 +60,19 @@ export default function AddCourse() {
       const dataUrl = reader.result
       setFormData((prev) => ({ ...prev, thumbnail: dataUrl }))
       setThumbnailPreview(dataUrl)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleInstructorAvatarChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result
+      setFormData((prev) => ({ ...prev, instructorAvatar: dataUrl }))
+      setInstructorAvatarPreview(dataUrl)
     }
     reader.readAsDataURL(file)
   }
@@ -192,6 +209,8 @@ export default function AddCourse() {
       const payload = {
         title: formData.title,
         subtitle: formData.subtitle,
+        instructorName: formData.instructorName,
+        instructorAvatar: formData.instructorAvatar,
         description: formData.description,
         thumbnail: formData.thumbnail,
         category: formData.category,
@@ -274,6 +293,54 @@ export default function AddCourse() {
                 />
               </label>
             </div>
+
+            {user?.role === 'admin' && (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-sm font-medium text-primary-700">Instructor Name</span>
+                  <input
+                    name="instructorName"
+                    value={formData.instructorName}
+                    onChange={handleChange}
+                    placeholder="Hot Now Instructor"
+                    className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-primary-700">Instructor Picture URL</span>
+                  <input
+                    name="instructorAvatar"
+                    value={formData.instructorAvatar}
+                    onChange={(e) => {
+                      const nextAvatar = e.target.value
+                      setFormData((prev) => ({ ...prev, instructorAvatar: nextAvatar }))
+                      setInstructorAvatarPreview(nextAvatar)
+                    }}
+                    placeholder="https://example.com/instructor.jpg"
+                    className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                  />
+                </label>
+              </div>
+            )}
+
+            {user?.role === 'admin' && (
+              <label className="block">
+                <span className="text-sm font-medium text-primary-700">Upload Instructor Picture</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleInstructorAvatarChange}
+                  className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+                />
+                {(instructorAvatarPreview || formData.instructorAvatar) && (
+                  <img
+                    src={instructorAvatarPreview || formData.instructorAvatar}
+                    alt="Instructor preview"
+                    className="mt-4 h-24 w-24 rounded-2xl object-cover border border-primary-200"
+                  />
+                )}
+              </label>
+            )}
 
             <label className="block">
               <span className="text-sm font-medium text-primary-700">Description</span>

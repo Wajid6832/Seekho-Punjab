@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, Users, BookOpen, ShoppingCart, DollarSign, CheckCircle, XCircle, Star } from 'lucide-react'
+import { LayoutDashboard, Users, BookOpen, ShoppingCart, DollarSign, CheckCircle, XCircle, Star, Pencil } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
@@ -94,6 +94,19 @@ export default function AdminDashboard() {
     }
   }
 
+  const handleUpdateInstructor = async (userId, payload) => {
+    try {
+      await axios.put(`${API_URL}/admin/instructors/${userId}`, payload, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      toast.success('Instructor updated')
+      fetchDashboardData()
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update instructor')
+      throw error
+    }
+  }
+
   const menuItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'users', label: 'Users', icon: Users },
@@ -149,7 +162,7 @@ export default function AdminDashboard() {
               <OverviewTab stats={stats} />
             )}
             {activeTab === 'users' && (
-              <UsersTab users={users} onDelete={handleDeleteUser} />
+              <UsersTab users={users} onDelete={handleDeleteUser} onUpdateInstructor={handleUpdateInstructor} />
             )}
             {activeTab === 'courses' && (
               <CoursesTab courses={courses} onApprove={handleApproveCourse} />
@@ -259,63 +272,219 @@ function StatCard({ icon: Icon, label, value, trend, color }) {
   )
 }
 
-function UsersTab({ users, onDelete }) {
+function UsersTab({ users, onDelete, onUpdateInstructor }) {
+  const [editingInstructor, setEditingInstructor] = useState(null)
+  const [formData, setFormData] = useState({
+    name: '',
+    avatar: '',
+    bio: ''
+  })
+  const [avatarPreview, setAvatarPreview] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  const startEditingInstructor = (user) => {
+    setEditingInstructor(user)
+    setFormData({
+      name: user.name || '',
+      avatar: user.avatar || '',
+      bio: user.bio || ''
+    })
+    setAvatarPreview(user.avatar || '')
+  }
+
+  const closeEditor = () => {
+    setEditingInstructor(null)
+    setFormData({ name: '', avatar: '', bio: '' })
+    setAvatarPreview('')
+    setIsSaving(false)
+  }
+
+  const handleAvatarFileChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result
+      setFormData((prev) => ({ ...prev, avatar: dataUrl }))
+      setAvatarPreview(dataUrl)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleSaveInstructor = async (e) => {
+    e.preventDefault()
+    if (!editingInstructor) return
+
+    setIsSaving(true)
+    try {
+      await onUpdateInstructor(editingInstructor._id, {
+        name: formData.name,
+        avatar: formData.avatar,
+        bio: formData.bio
+      })
+      closeEditor()
+    } catch {
+      setIsSaving(false)
+    }
+  }
+
   return (
-    <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-      <div className="p-6 border-b border-primary-100">
-        <h3 className="text-lg font-bold text-primary-900">All Users</h3>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-primary-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">User</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Role</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Joined</th>
-              <th className="px-6 py-4 text-right text-sm font-semibold text-primary-700">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-primary-100">
-            {users.map((user) => (
-              <tr key={user._id} className="hover:bg-primary-50/50">
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
-                      {user.name[0]}
-                    </div>
-                    <div>
-                      <p className="font-medium text-primary-900">{user.name}</p>
-                      <p className="text-sm text-primary-500">{user.email}</p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    user.role === 'admin' 
-                      ? 'bg-purple-100 text-purple-700'
-                      : user.role === 'instructor'
-                      ? 'bg-blue-100 text-blue-700'
-                      : 'bg-green-100 text-green-700'
-                  }`}>
-                    {user.role}
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-primary-600">
-                  {new Date(user.createdAt).toLocaleDateString()}
-                </td>
-                <td className="px-6 py-4 text-right">
-                  <button
-                    onClick={() => onDelete(user._id)}
-                    className="text-red-500 hover:text-red-700"
-                  >
-                    <XCircle className="w-5 h-5" />
-                  </button>
-                </td>
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div className="p-6 border-b border-primary-100">
+          <h3 className="text-lg font-bold text-primary-900">All Users</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-primary-50">
+              <tr>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">User</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Role</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Joined</th>
+                <th className="px-6 py-4 text-right text-sm font-semibold text-primary-700">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-primary-100">
+              {users.map((user) => (
+                <tr key={user._id} className="hover:bg-primary-50/50">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      {user.avatar ? (
+                        <img
+                          src={user.avatar}
+                          alt={user.name}
+                          className="w-10 h-10 rounded-full object-cover border border-primary-200"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
+                          {user.name[0]}
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-medium text-primary-900">{user.name}</p>
+                        <p className="text-sm text-primary-500">{user.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                      user.role === 'admin'
+                        ? 'bg-purple-100 text-purple-700'
+                        : user.role === 'instructor'
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'bg-green-100 text-green-700'
+                    }`}>
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-primary-600">
+                    {new Date(user.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex justify-end gap-3">
+                      {user.role === 'instructor' && (
+                        <button
+                          onClick={() => startEditingInstructor(user)}
+                          className="text-blue-500 hover:text-blue-700"
+                          title="Edit instructor"
+                        >
+                          <Pencil className="w-5 h-5" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onDelete(user._id)}
+                        className="text-red-500 hover:text-red-700"
+                        title="Delete user"
+                      >
+                        <XCircle className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      {editingInstructor && (
+        <div className="bg-white rounded-2xl shadow-lg p-6">
+          <h4 className="text-lg font-bold text-primary-900">Edit Instructor</h4>
+          <p className="text-sm text-primary-500 mt-1">Update instructor name and picture.</p>
+
+          <form className="mt-5 space-y-5" onSubmit={handleSaveInstructor}>
+            <label className="block">
+              <span className="text-sm font-medium text-primary-700">Instructor Name</span>
+              <input
+                required
+                value={formData.name}
+                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-primary-700">Instructor Picture</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarFileChange}
+                className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-primary-700">Picture URL (Optional)</span>
+              <input
+                value={formData.avatar}
+                onChange={(e) => {
+                  const nextAvatar = e.target.value
+                  setFormData((prev) => ({ ...prev, avatar: nextAvatar }))
+                  setAvatarPreview(nextAvatar)
+                }}
+                placeholder="https://example.com/instructor.jpg"
+                className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+              />
+            </label>
+
+            {avatarPreview && (
+              <img
+                src={avatarPreview}
+                alt="Instructor preview"
+                className="h-28 w-28 rounded-2xl object-cover border border-primary-200"
+              />
+            )}
+
+            <label className="block">
+              <span className="text-sm font-medium text-primary-700">Bio (Optional)</span>
+              <textarea
+                rows="3"
+                value={formData.bio}
+                onChange={(e) => setFormData((prev) => ({ ...prev, bio: e.target.value }))}
+                className="mt-2 w-full rounded-2xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 outline-none focus:border-primary-500"
+              />
+            </label>
+
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="px-5 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 disabled:opacity-60"
+              >
+                {isSaving ? 'Saving...' : 'Save Instructor'}
+              </button>
+              <button
+                type="button"
+                onClick={closeEditor}
+                className="px-5 py-2.5 rounded-xl border border-primary-200 text-primary-700 text-sm font-semibold hover:bg-primary-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
@@ -337,7 +506,7 @@ function CoursesTab({ courses, onApprove }) {
               />
               <div>
                 <h4 className="font-semibold text-primary-900">{course.title}</h4>
-                <p className="text-sm text-primary-500">by {course.instructor?.name || 'Unknown'}</p>
+                <p className="text-sm text-primary-500">by {course.instructorName || course.instructor?.name || 'Unknown'}</p>
                 <p className="text-sm text-primary-600 mt-1">PKR {course.price}</p>
                 <p className={`text-xs font-semibold mt-2 inline-flex items-center px-3 py-1 rounded-full ${course.isApproved ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
                   {course.isApproved ? 'Approved' : 'Pending Approval'}
