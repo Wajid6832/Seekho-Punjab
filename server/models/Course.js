@@ -45,7 +45,8 @@ const courseSchema = new mongoose.Schema({
   whatYouWillLearn: [String],
   tags: [String],
   isPublished: { type: Boolean, default: false },
-  isApproved: { type: Boolean, default: false }
+  isApproved: { type: Boolean, default: false },
+  sortOrder: { type: Number, default: 0 }
 }, { timestamps: true });
 
 export default mongoose.model('Course', courseSchema);

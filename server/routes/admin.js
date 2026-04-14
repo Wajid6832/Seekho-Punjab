@@ -6,6 +6,12 @@ import Testimonial from '../models/Testimonial.js';
 import { auth, adminOnly } from '../middleware/auth.js';
 
 const router = express.Router();
+const LIVE_SALE_PRICE = 1899;
+
+const withLiveSalePrice = (course) => {
+  const plain = typeof course?.toObject === 'function' ? course.toObject() : course;
+  return { ...plain, discountPrice: LIVE_SALE_PRICE };
+};
 
 // Get Dashboard Stats
 router.get('/stats', auth, adminOnly, async (req, res) => {
@@ -58,7 +64,7 @@ router.get('/pending-courses', auth, adminOnly, async (req, res) => {
   try {
     const courses = await Course.find({ isApproved: false })
       .populate('instructor', 'name email');
-    res.json(courses);
+    res.json(courses.map(withLiveSalePrice));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -69,7 +75,7 @@ router.get('/courses', auth, adminOnly, async (req, res) => {
   try {
     const courses = await Course.find()
       .populate('instructor', 'name email');
-    res.json(courses);
+    res.json(courses.map(withLiveSalePrice));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -84,6 +90,23 @@ router.put('/approve-course/:id', auth, adminOnly, async (req, res) => {
       { new: true }
     );
     res.json(course);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Reorder Courses
+router.put('/courses/reorder', auth, adminOnly, async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ message: 'orderedIds array is required' });
+    }
+    const bulkOps = orderedIds.map((id, index) => ({
+      updateOne: { filter: { _id: id }, update: { $set: { sortOrder: index } } }
+    }));
+    await Course.bulkWrite(bulkOps);
+    res.json({ message: 'Courses reordered successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

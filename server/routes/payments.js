@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import { auth } from '../middleware/auth.js';
 
 const router = express.Router();
+const LIVE_SALE_PRICE = 1899;
 
 // Create Payment Intent (JazzCash/EasyPaisa simulation)
 router.post('/create-order', auth, async (req, res) => {
@@ -17,7 +18,7 @@ router.post('/create-order', auth, async (req, res) => {
     const order = await Order.create({
       user: req.user.id,
       course: courseId,
-      amount: course.discountPrice || course.price,
+      amount: LIVE_SALE_PRICE,
       paymentMethod,
       paymentStatus: 'pending'
     });

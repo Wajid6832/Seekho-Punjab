@@ -4,6 +4,12 @@ import User from '../models/User.js';
 import { auth, adminOnly } from '../middleware/auth.js';
 
 const router = express.Router();
+const LIVE_SALE_PRICE = 1899;
+
+const withLiveSalePrice = (course) => {
+  const plain = typeof course?.toObject === 'function' ? course.toObject() : course;
+  return { ...plain, discountPrice: LIVE_SALE_PRICE };
+};
 
 router.get('/', async (req, res) => {
   try {
@@ -23,12 +29,12 @@ router.get('/', async (req, res) => {
       .populate('instructor', 'name avatar')
       .skip((page - 1) * limit)
       .limit(parseInt(limit))
-      .sort({ createdAt: -1 });
+      .sort({ sortOrder: 1, createdAt: -1 });
 
     const total = await Course.countDocuments(query);
 
     res.json({
-      courses,
+      courses: courses.map(withLiveSalePrice),
       totalPages: Math.ceil(total / limit),
       currentPage: parseInt(page)
     });
@@ -44,7 +50,7 @@ router.get('/:id', async (req, res) => {
 
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
-    res.json(course);
+    res.json(withLiveSalePrice(course));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, Users, BookOpen, ShoppingCart, DollarSign, CheckCircle, XCircle, Star, Pencil } from 'lucide-react'
+import { LayoutDashboard, Users, BookOpen, ShoppingCart, DollarSign, CheckCircle, XCircle, Star, Pencil, ArrowUp, ArrowDown, GripVertical } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
@@ -165,7 +165,7 @@ export default function AdminDashboard() {
               <UsersTab users={users} onDelete={handleDeleteUser} onUpdateInstructor={handleUpdateInstructor} />
             )}
             {activeTab === 'courses' && (
-              <CoursesTab courses={courses} onApprove={handleApproveCourse} />
+              <CoursesTab courses={courses} onApprove={handleApproveCourse} token={token} />
             )}
             {activeTab === 'orders' && (
               <OrdersTab orders={orders} />
@@ -489,16 +489,90 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
   )
 }
 
-function CoursesTab({ courses, onApprove }) {
+function CoursesTab({ courses, onApprove, token }) {
+  const [localCourses, setLocalCourses] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [orderChanged, setOrderChanged] = useState(false)
+
+  useEffect(() => {
+    const sorted = [...courses].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    setLocalCourses(sorted)
+    setOrderChanged(false)
+  }, [courses])
+
+  const moveUp = (index) => {
+    if (index === 0) return
+    const next = [...localCourses]
+    ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
+    setLocalCourses(next)
+    setOrderChanged(true)
+  }
+
+  const moveDown = (index) => {
+    if (index === localCourses.length - 1) return
+    const next = [...localCourses]
+    ;[next[index], next[index + 1]] = [next[index + 1], next[index]]
+    setLocalCourses(next)
+    setOrderChanged(true)
+  }
+
+  const saveOrder = async () => {
+    setSaving(true)
+    try {
+      await axios.put(
+        `${API_URL}/admin/courses/reorder`,
+        { orderedIds: localCourses.map((c) => c._id) },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+      toast.success('Course order saved!')
+      setOrderChanged(false)
+    } catch {
+      toast.error('Failed to save order')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-      <div className="p-6 border-b border-primary-100">
-        <h3 className="text-lg font-bold text-primary-900">All Courses</h3>
+      <div className="p-6 border-b border-primary-100 flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-bold text-primary-900">All Courses</h3>
+          <p className="text-sm text-primary-500 mt-0.5">Use arrows to reorder how courses appear on the site</p>
+        </div>
+        {orderChanged && (
+          <button
+            onClick={saveOrder}
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 disabled:opacity-60 transition"
+          >
+            {saving ? 'Saving...' : 'Save Order'}
+          </button>
+        )}
       </div>
       <div className="divide-y divide-primary-100">
-        {courses.map((course) => (
+        {localCourses.map((course, index) => (
           <div key={course._id} className="p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between hover:bg-primary-50/50">
             <div className="flex items-center gap-4">
+              <div className="flex flex-col items-center gap-1 text-primary-300">
+                <button
+                  onClick={() => moveUp(index)}
+                  disabled={index === 0}
+                  className="p-1 rounded hover:bg-primary-100 disabled:opacity-30 transition"
+                  title="Move up"
+                >
+                  <ArrowUp className="w-4 h-4 text-primary-600" />
+                </button>
+                <span className="text-xs font-bold text-primary-400">{index + 1}</span>
+                <button
+                  onClick={() => moveDown(index)}
+                  disabled={index === localCourses.length - 1}
+                  className="p-1 rounded hover:bg-primary-100 disabled:opacity-30 transition"
+                  title="Move down"
+                >
+                  <ArrowDown className="w-4 h-4 text-primary-600" />
+                </button>
+              </div>
               <img
                 src={course.thumbnail || '/placeholder-course.jpg'}
                 alt={course.title}
@@ -532,7 +606,7 @@ function CoursesTab({ courses, onApprove }) {
             </div>
           </div>
         ))}
-        {courses.length === 0 && (
+        {localCourses.length === 0 && (
           <div className="p-12 text-center text-primary-500">
             No courses available
           </div>
