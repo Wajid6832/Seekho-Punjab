@@ -35,7 +35,7 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
 
-  - type: static
+  - type: web
     name: seekho-punjab-frontend
     rootDir: client
     plan: free
