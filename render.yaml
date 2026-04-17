@@ -35,12 +35,13 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
 
-  - type: web
+  - type: web   # 👈 FIXED
     name: seekho-punjab-frontend
+    runtime: node
     rootDir: client
     plan: free
     buildCommand: npm install && npm run build
-    staticPublishPath: dist
+    startCommand: npm run preview   # 👈 IMPORTANT
     envVars:
       - key: VITE_API_URL
         sync: false
