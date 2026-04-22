@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import SelfieCapture from '../components/SelfieCapture'
 import toast from 'react-hot-toast'
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = 'https://seekhopunjab.onrender.com';
 
 export default function Login() {
   const [formData, setFormData] = useState({ identifier: '', password: '' })
@@ -55,7 +55,7 @@ export default function Login() {
   }
 
   const handleSocialLogin = (provider) => {
-    window.location.href = `${API_URL}/auth/${provider}`
+    window.location.href = `${API_URL}/api/auth/${provider}`
   }
 
   const handleSelfieVerification = async () => {
