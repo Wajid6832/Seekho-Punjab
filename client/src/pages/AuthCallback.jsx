@@ -1,29 +1,41 @@
-import { useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuthStore } from '../store/authStore'
+import { useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuthStore } from '../store/authStore';
+import toast from 'react-hot-toast';
 
 export default function AuthCallback() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const socialLogin = useAuthStore(state => state.socialLogin)
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const socialLogin = useAuthStore((state) => state.socialLogin);
+  
+  // 1. Ek ref banayein tracking ke liye
+  const hasCalledLogin = useRef(false);
 
   useEffect(() => {
-    const token = searchParams.get('token')
-    const userString = searchParams.get('user')
-    if (token && userString) {
-      const user = JSON.parse(decodeURIComponent(userString))
-      socialLogin(token, user)
-      navigate('/dashboard')
-    } else {
-      navigate('/login')
+    const token = searchParams.get('token');
+    const userStr = searchParams.get('user');
+
+    // 2. Check karein ke kahin ye dobara toh nahi chal raha
+    if (token && userStr && !hasCalledLogin.current) {
+      try {
+        hasCalledLogin.current = true; // Mark as called
+        const user = JSON.parse(userStr);
+        
+        socialLogin(token, user);
+        
+        toast.success('Login successful');
+        navigate('/dashboard');
+      } catch (error) {
+        console.error("Auth error", error);
+        toast.error('Login failed');
+        navigate('/login');
+      }
     }
-  }, [])
+  }, [searchParams, socialLogin, navigate]);
 
   return (
-    <div className="min-h-screen pt-24 pb-12 bg-primary-50 flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-primary-900">Signing you in...</h1>
-      </div>
+    <div className="flex items-center justify-center min-h-screen">
+      <p>Completing login...</p>
     </div>
-  )
+  );
 }

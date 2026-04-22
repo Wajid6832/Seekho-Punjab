@@ -1,7 +1,11 @@
+import dotenv from 'dotenv';
+
+// Load environment variables FIRST, before any other imports that depend on them
+dotenv.config();
+
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import passport from 'passport';
 import session from 'express-session';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -15,8 +19,6 @@ import testimonialRoutes from './routes/testimonials.js';
 import User from './models/User.js';
 import LoginHistory from './models/LoginHistory.js';
 import Course from './models/Course.js';
-
-dotenv.config();
 
 const app = express();
 const isProduction = process.env.NODE_ENV === 'production';

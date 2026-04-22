@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import SelfieCapture from '../components/SelfieCapture'
 import toast from 'react-hot-toast'
 
-const API_URL = import.meta.env.VITE_API_URL || '/api'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function Login() {
   const [formData, setFormData] = useState({ identifier: '', password: '' })
@@ -171,13 +171,7 @@ export default function Login() {
                   <Chrome className="w-5 h-5 text-red-500" />
                   <span className="font-medium text-primary-700">Continue with Google</span>
                 </button>
-                <button
-                  onClick={() => handleSocialLogin('facebook')}
-                  className="w-full flex items-center justify-center gap-3 px-4 py-3 border-2 border-primary-100 rounded-xl hover:border-primary-300 hover:bg-primary-50 transition-all"
-                >
-                  <Facebook className="w-5 h-5 text-blue-600" />
-                  <span className="font-medium text-primary-700">Continue with Facebook</span>
-                </button>
+                
               </div>
 
               <div className="relative mb-6">

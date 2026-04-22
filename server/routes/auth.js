@@ -17,9 +17,17 @@ const router = express.Router();
 const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'admin@seekhopunjab.com').toLowerCase();
 const MASTER_ADMIN_PASSWORD = process.env.MASTER_ADMIN_PASSWORD || 'Admin@12345';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const IS_GOOGLE_OAUTH_CONFIGURED = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+
+// Helper function to check if Google OAuth is configured (evaluated at request time)
+const isGoogleOAuthConfigured = () => {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+};
+
+// Get Google credentials (evaluated at request time)
+const getGoogleCredentials = () => ({
+  clientID: process.env.GOOGLE_CLIENT_ID,
+  clientSecret: process.env.GOOGLE_CLIENT_SECRET
+});
 
 const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -89,11 +97,17 @@ const generateSelfieChallengeToken = (user, requiresPasswordChange = false) => {
   );
 };
 
-// Google Strategy (enabled only when real credentials are configured)
-if (IS_GOOGLE_OAUTH_CONFIGURED) {
+// Helper to initialize Google Strategy on-demand
+let googleStrategyInitialized = false;
+const initializeGoogleStrategy = () => {
+  if (googleStrategyInitialized || !isGoogleOAuthConfigured()) {
+    return;
+  }
+  
+  const creds = getGoogleCredentials();
   passport.use(new GoogleStrategy({
-    clientID: GOOGLE_CLIENT_ID,
-    clientSecret: GOOGLE_CLIENT_SECRET,
+    clientID: creds.clientID,
+    clientSecret: creds.clientSecret,
     callbackURL: '/api/auth/google/callback'
   }, async (accessToken, refreshToken, profile, done) => {
     try {
@@ -129,7 +143,9 @@ if (IS_GOOGLE_OAUTH_CONFIGURED) {
       done(error, false);
     }
   }));
-}
+  
+  googleStrategyInitialized = true;
+};
 
 // Facebook Strategy
 passport.use(new FacebookStrategy({
@@ -551,18 +567,22 @@ router.post('/forgot-password/verify-otp', async (req, res) => {
 
 // Google Routes
 router.get('/google', (req, res, next) => {
-  if (!IS_GOOGLE_OAUTH_CONFIGURED) {
+  if (!isGoogleOAuthConfigured()) {
     return res.status(503).json({
       message: 'Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env and restart the server.'
     });
   }
+  
+  initializeGoogleStrategy();
   return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
 });
 
 router.get('/google/callback', (req, res, next) => {
-  if (!IS_GOOGLE_OAUTH_CONFIGURED) {
+  if (!isGoogleOAuthConfigured()) {
     return res.redirect(`${FRONTEND_URL}/login?socialError=google_not_configured`);
   }
+  
+  initializeGoogleStrategy();
   return passport.authenticate('google', { session: false }, (err, user) => {
     if (err || !user) {
       return res.redirect(`${FRONTEND_URL}/login?socialError=google_auth_failed`);
