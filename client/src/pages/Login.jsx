@@ -54,7 +54,7 @@ export default function Login() {
   }
 
   const handleSocialLogin = (provider) => {
-    window.location.href = `https://seekhopunjab.onrender.com/api/auth/api/auth/${provider}`
+    window.location.href = `https://seekhopunjab.onrender.com/api/auth/${provider}`
   }
 
   const handleSelfieVerification = async () => {
