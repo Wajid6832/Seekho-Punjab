@@ -16,7 +16,7 @@ const router = express.Router();
 
 const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'admin@seekhopunjab.com').toLowerCase();
 const MASTER_ADMIN_PASSWORD = process.env.MASTER_ADMIN_PASSWORD || 'Admin@12345';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://seekhopunjab.netlify.app';
 
 // Helper function to check if Google OAuth is configured (evaluated at request time)
 const isGoogleOAuthConfigured = () => {
