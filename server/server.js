@@ -54,7 +54,12 @@ app.use(express.urlencoded({ limit: '100mb', extended: true }));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'seekhopunjabsecret',
   resave: false,
-  saveUninitialized: false
+  saveUninitialized: false,
+  cookie: {
+    secure: true,   
+    sameSite: 'none', 
+    maxAge: 24 * 60 * 60 * 1000
+  }
 }));
 app.use(passport.initialize());
 app.use(passport.session());
