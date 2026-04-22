@@ -21,6 +21,7 @@ import LoginHistory from './models/LoginHistory.js';
 import Course from './models/Course.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const isProduction = process.env.NODE_ENV === 'production';
 const configuredOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
   .split(',')

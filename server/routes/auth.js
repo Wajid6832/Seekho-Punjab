@@ -108,7 +108,8 @@ const initializeGoogleStrategy = () => {
   passport.use(new GoogleStrategy({
     clientID: creds.clientID,
     clientSecret: creds.clientSecret,
-    callbackURL: '/api/auth/google/callback'
+    callbackURL: process.env.GOOGLE_CALLBACK_URL || 'https://seekhopunjab.onrender.com/api/auth/google/callback',
+    proxy: true
   }, async (accessToken, refreshToken, profile, done) => {
     try {
       const email = normalizeEmail(profile.emails?.[0]?.value || '');
