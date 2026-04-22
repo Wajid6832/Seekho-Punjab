@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import SelfieCapture from '../components/SelfieCapture'
 import toast from 'react-hot-toast'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Login() {
   const [formData, setFormData] = useState({ identifier: '', password: '' })
