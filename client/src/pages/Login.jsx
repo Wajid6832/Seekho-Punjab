@@ -6,7 +6,6 @@ import { useAuthStore } from '../store/authStore'
 import SelfieCapture from '../components/SelfieCapture'
 import toast from 'react-hot-toast'
 
-
 export default function Login() {
   const [formData, setFormData] = useState({ identifier: '', password: '' })
   const [forgotMode, setForgotMode] = useState(false)
@@ -25,6 +24,7 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false)
   const [pendingPasswordChange, setPendingPasswordChange] = useState(false)
   const navigate = useNavigate()
+  
   const login = useAuthStore(state => state.login)
   const verifySelfieLogin = useAuthStore(state => state.verifySelfieLogin)
   const requestPasswordResetOtp = useAuthStore(state => state.requestPasswordResetOtp)
@@ -53,9 +53,16 @@ export default function Login() {
     setIsLoading(false)
   }
 
+  // --- UPDATED FOR HOSTINGER ---
   const handleSocialLogin = (provider) => {
-    window.location.href = `https://seekhopunjab.onrender.com/api/auth/${provider}`
+    // Ye line automatically check karegi ke aap localhost pe hain ya live domain pe
+    const backendUrl = window.location.origin.includes('localhost') 
+      ? 'http://localhost:5000' 
+      : 'https://seekhopunjab.com';
+      
+    window.location.href = `${backendUrl}/api/auth/${provider}`;
   }
+  // -----------------------------
 
   const handleSelfieVerification = async () => {
     if (!selfieImage) {
@@ -170,7 +177,6 @@ export default function Login() {
                   <Chrome className="w-5 h-5 text-red-500" />
                   <span className="font-medium text-primary-700">Continue with Google</span>
                 </button>
-                
               </div>
 
               <div className="relative mb-6">
