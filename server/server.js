@@ -118,7 +118,7 @@ async function ensureDefaultAdmin() {
   }
 }
 
-// --- Courses Seed Logic ---
+//  Courses Seed Logic
 async function ensureHotNowCourses() {
     try {
         const instructorEmail = 'hotnow.instructor@seekhopunjab.local';

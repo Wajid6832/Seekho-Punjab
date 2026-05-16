@@ -16,7 +16,7 @@ const router = express.Router();
 
 const MASTER_ADMIN_EMAIL = (process.env.MASTER_ADMIN_EMAIL || 'admin@seekhopunjab.com').toLowerCase();
 const MASTER_ADMIN_PASSWORD = process.env.MASTER_ADMIN_PASSWORD || 'Admin@12345';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://seekhopunjab.netlify.app';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://seekhopunjab.com';
 
 // Helper function to check if Google OAuth is configured (evaluated at request time)
 const isGoogleOAuthConfigured = () => {
@@ -35,14 +35,14 @@ const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_T
 
 const smtpTransport = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
   ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    })
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS
+    }
+  })
   : null;
 
 const normalizeEmail = (value = '') => String(value).trim().toLowerCase();
@@ -53,31 +53,54 @@ const isMasterAdminUser = (user) => user?.role === 'admin' && isMasterAdminEmail
 const resolveUserRole = (email = '') => (isMasterAdminEmail(email) ? 'admin' : 'student');
 
 const sendOtpToPhone = async (phone, otp) => {
-  if (twilioClient && process.env.TWILIO_PHONE_NUMBER) {
-    await twilioClient.messages.create({
-      from: process.env.TWILIO_PHONE_NUMBER,
-      to: phone,
-      body: `Your Seekho Punjab OTP is ${otp}. It expires in 10 minutes.`
-    });
-    return;
+  if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER) {
+    try {
+      const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+      await client.messages.create({
+        from: process.env.TWILIO_PHONE_NUMBER,
+        to: phone,
+        body: `Your Seekho Punjab OTP is ${otp}. It expires in 10 minutes.`
+      });
+      return;
+    } catch (twilioError) {
+      console.error("❌ Twilio API Error:", twilioError.message);
+    }
+  } else {
+    console.log("⚠️ Twilio variables missing in process.env!");
   }
-  // Dev fallback when SMS provider is not configured.
-  console.log(`OTP for ${phone}: ${otp}`);
+  // Fallback if fails
+  console.log(`[Dev Fallback] OTP for ${phone}: ${otp}`);
 };
 
 const sendOtpToEmail = async (email, otp) => {
-  if (smtpTransport) {
-    await smtpTransport.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: email,
-      subject: 'Seekho Punjab Verification OTP',
-      text: `Your Seekho Punjab OTP is ${otp}. It expires in 10 minutes.`,
-      html: `<p>Your <strong>Seekho Punjab</strong> OTP is <strong>${otp}</strong>.</p><p>This OTP expires in 10 minutes.</p>`
-    });
-    return;
+  // Request ke waqt fresh transport create karna
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const transport = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS
+        }
+      });
+      await transport.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: email,
+        subject: 'Seekho Punjab Verification OTP',
+        text: `Your Seekho Punjab OTP is ${otp}. It expires in 10 minutes.`,
+        html: `<p>Your <strong>Seekho Punjab</strong> OTP is <strong>${otp}</strong>.</p><p>This OTP expires in 10 minutes.</p>`
+      });;
+      return;
+    } catch (emailError) {
+      console.error("❌ Nodemailer SMTP Error:", emailError.message);
+    }
+  } else {
+    console.log("⚠️ SMTP variables missing in process.env!");
   }
-  // Dev fallback when SMTP provider is not configured.
-  console.log(`OTP for ${email}: ${otp}`);
+  // Fallback if fails
+  console.log(`[Dev Fallback] OTP for ${email}: ${otp}`);
 };
 
 // JWT Helper
@@ -103,12 +126,12 @@ const initializeGoogleStrategy = () => {
   if (googleStrategyInitialized || !isGoogleOAuthConfigured()) {
     return;
   }
-  
+
   const creds = getGoogleCredentials();
   passport.use(new GoogleStrategy({
     clientID: creds.clientID,
     clientSecret: creds.clientSecret,
-    callbackURL: process.env.GOOGLE_CALLBACK_URL || 'https://seekhopunjab.onrender.com/api/auth/google/callback',
+    callbackURL: process.env.GOOGLE_CALLBACK_URL || 'https://seekhopunjab.com/api/auth/google/callback',
     proxy: true
   }, async (accessToken, refreshToken, profile, done) => {
     try {
@@ -144,7 +167,7 @@ const initializeGoogleStrategy = () => {
       done(error, false);
     }
   }));
-  
+
   googleStrategyInitialized = true;
 };
 
@@ -157,7 +180,7 @@ passport.use(new FacebookStrategy({
 }, async (accessToken, refreshToken, profile, done) => {
   try {
     let user = await User.findOne({ socialId: profile.id, socialProvider: 'facebook' });
-    
+
     if (!user) {
       user = await User.create({
         name: profile.displayName,
@@ -187,11 +210,11 @@ router.post('/login', async (req, res) => {
         { phone: normalizedPhone }
       ]
     });
-    
+
     if (!user || !user.password) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
-    
+
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -220,7 +243,7 @@ router.post('/login', async (req, res) => {
         }
       });
     }
-    
+
     const token = generateToken(user);
     // Save successful login
     await LoginHistory.create({
@@ -573,7 +596,7 @@ router.get('/google', (req, res, next) => {
       message: 'Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env and restart the server.'
     });
   }
-  
+
   initializeGoogleStrategy();
   return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
 });
@@ -582,7 +605,7 @@ router.get('/google/callback', (req, res, next) => {
   if (!isGoogleOAuthConfigured()) {
     return res.redirect(`${FRONTEND_URL}/login?socialError=google_not_configured`);
   }
-  
+
   initializeGoogleStrategy();
   return passport.authenticate('google', { session: false }, (err, user) => {
     if (err || !user) {
@@ -609,10 +632,10 @@ router.get('/me', async (req, res) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) return res.status(401).json({ message: 'No token' });
-    
+
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'seekhopunjabsecret');
     const user = await User.findById(decoded.id).select('-password');
-    
+
     res.json(user);
   } catch (error) {
     res.status(401).json({ message: 'Invalid token' });
