@@ -180,6 +180,58 @@ router.get('/orders', auth, adminOnly, async (req, res) => {
   }
 });
 
+// Get User Details (full, admin-only)
+router.get('/users/:id', auth, adminOnly, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select('-password').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Admin Approve / Reject Orders
+router.put('/orders/:id/accept', auth, adminOnly, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    if (order.paymentStatus !== 'pending') {
+      return res.status(400).json({ message: 'Order is not pending approval' });
+    }
+
+    order.paymentStatus = 'completed';
+    // If not already set (in case payment simulation didn't run), fill these for UI consistency
+    if (!order.transactionId) order.transactionId = 'TXN' + Date.now();
+    if (!order.paidAt) order.paidAt = new Date();
+
+    await order.save();
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+router.put('/orders/:id/reject', auth, adminOnly, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: 'Order not found' });
+
+    if (order.paymentStatus !== 'pending') {
+      return res.status(400).json({ message: 'Order is not pending approval' });
+    }
+
+    // Mark as failed/refunded (pick one; UI will display paymentStatus)
+    order.paymentStatus = 'failed';
+
+    await order.save();
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Get All Testimonials (Admin)
 router.get('/testimonials', auth, adminOnly, async (req, res) => {
   try {

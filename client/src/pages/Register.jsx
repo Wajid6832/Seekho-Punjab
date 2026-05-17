@@ -45,7 +45,7 @@ export default function Register() {
 
       if (result.success) {
         setOtpToken(result.otpToken)
-        toast.success(result.message || 'OTP sent to your email and phone')
+        toast.success(result.message || 'OTP sent to your email')
         if (result.debugOtp) {
           toast(`Dev OTP: ${result.debugOtp}`)
         }
