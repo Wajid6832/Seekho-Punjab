@@ -5,7 +5,7 @@ const orderSchema = new mongoose.Schema({
   course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
   amount: { type: Number, required: true },
   paymentMethod: { type: String, enum: ['jazzcash', 'easypaisa', 'card'], required: true },
-  paymentStatus: { type: String, enum: ['pending', 'completed', 'failed', 'refunded'], default: 'pending' },
+  paymentStatus: { type: String, enum: ['pending', 'completed', 'rejected', 'failed', 'refunded'], default: 'pending' },
   transactionId: { type: String },
   paidAt: { type: Date }
 }, { timestamps: true });

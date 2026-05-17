@@ -222,8 +222,8 @@ router.put('/orders/:id/reject', auth, adminOnly, async (req, res) => {
       return res.status(400).json({ message: 'Order is not pending approval' });
     }
 
-    // Mark as failed/refunded (pick one; UI will display paymentStatus)
-    order.paymentStatus = 'failed';
+    // Admin rejected the order
+    order.paymentStatus = 'rejected';
 
     await order.save();
     res.json(order);

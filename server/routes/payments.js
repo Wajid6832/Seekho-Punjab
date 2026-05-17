@@ -43,8 +43,8 @@ router.post('/verify', auth, async (req, res) => {
     const order = await Order.findById(orderId);
     if (!order) return res.status(404).json({ message: 'Order not found' });
     
-    // Simulate verification
-    order.paymentStatus = 'completed';
+    // Simulate verification: payment is verified, but admin still needs to accept/reject
+    order.paymentStatus = 'pending';
     order.transactionId = transactionId || 'TXN' + Date.now();
     order.paidAt = new Date();
     await order.save();

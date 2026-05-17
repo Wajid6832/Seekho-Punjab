@@ -757,12 +757,23 @@ function OrdersTab({ orders, token, onRefresh }) {
 
           <tbody className="divide-y divide-primary-100">
             {orders.map((order) => {
-              const statusClass =
+                  const statusClass =
                 order.paymentStatus === 'completed'
                   ? 'bg-green-100 text-green-700'
                   : order.paymentStatus === 'pending'
                     ? 'bg-yellow-100 text-yellow-700'
-                    : 'bg-red-100 text-red-700'
+                    : order.paymentStatus === 'rejected'
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-red-100 text-red-700'
+
+                  const statusLabel =
+                    order.paymentStatus === 'completed'
+                      ? 'Accepted'
+                      : order.paymentStatus === 'pending'
+                        ? 'Pending'
+                        : order.paymentStatus === 'rejected'
+                          ? 'Rejected'
+                          : order.paymentStatus
 
               return (
                 <tr key={order._id} className="hover:bg-primary-50/50">
@@ -777,7 +788,7 @@ function OrdersTab({ orders, token, onRefresh }) {
 
                   <td className="px-6 py-4">
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusClass}`}>
-                      {order.paymentStatus}
+                      {statusLabel}
                     </span>
                   </td>
 
