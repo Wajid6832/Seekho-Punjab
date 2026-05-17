@@ -162,13 +162,18 @@ export default function AdminDashboard() {
               <OverviewTab stats={stats} />
             )}
             {activeTab === 'users' && (
-              <UsersTab users={users} onDelete={handleDeleteUser} onUpdateInstructor={handleUpdateInstructor} />
+              <UsersTab
+                users={users}
+                onDelete={handleDeleteUser}
+                onUpdateInstructor={handleUpdateInstructor}
+                token={token}
+              />
             )}
             {activeTab === 'courses' && (
               <CoursesTab courses={courses} onApprove={handleApproveCourse} token={token} />
             )}
             {activeTab === 'orders' && (
-              <OrdersTab orders={orders} />
+              <OrdersTab orders={orders} token={token} onRefresh={fetchDashboardData} />
             )}
             {activeTab === 'testimonials' && (
               <TestimonialsTab
@@ -272,7 +277,7 @@ function StatCard({ icon: Icon, label, value, trend, color }) {
   )
 }
 
-function UsersTab({ users, onDelete, onUpdateInstructor }) {
+function UsersTab({ users, onDelete, onUpdateInstructor, token }) {
   const [editingInstructor, setEditingInstructor] = useState(null)
   const [formData, setFormData] = useState({
     name: '',
@@ -281,6 +286,24 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
   })
   const [avatarPreview, setAvatarPreview] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+
+  const [selectedUserId, setSelectedUserId] = useState(null)
+  const [selectedUser, setSelectedUser] = useState(null)
+  const [isLoadingUser, setIsLoadingUser] = useState(false)
+
+  const fetchUserDetails = async (userId) => {
+    setIsLoadingUser(true)
+    try {
+      const config = { headers: { Authorization: `Bearer ${token}` } }
+      const res = await axios.get(`${API_URL}/admin/users/${userId}`, config)
+      setSelectedUser(res.data)
+      setSelectedUserId(userId)
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to load user details')
+    } finally {
+      setIsLoadingUser(false)
+    }
+  }
 
   const startEditingInstructor = (user) => {
     setEditingInstructor(user)
@@ -334,6 +357,7 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
       <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
         <div className="p-6 border-b border-primary-100">
           <h3 className="text-lg font-bold text-primary-900">All Users</h3>
+          <p className="text-sm text-primary-500 mt-1">Click any user to view full details.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -347,7 +371,11 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
             </thead>
             <tbody className="divide-y divide-primary-100">
               {users.map((user) => (
-                <tr key={user._id} className="hover:bg-primary-50/50">
+                <tr
+                  key={user._id}
+                  className={`hover:bg-primary-50/50 cursor-pointer ${selectedUserId === user._id ? 'bg-primary-50/80' : ''}`}
+                  onClick={() => fetchUserDetails(user._id)}
+                >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       {user.avatar ? (
@@ -358,7 +386,7 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
-                          {user.name[0]}
+                          {user.name?.[0] || '?'}
                         </div>
                       )}
                       <div>
@@ -381,7 +409,7 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
                   <td className="px-6 py-4 text-primary-600">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-3">
                       {user.role === 'instructor' && (
                         <button
@@ -406,6 +434,70 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div className="p-6 border-b border-primary-100 flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-primary-900">User Details</h3>
+            <p className="text-sm text-primary-500 mt-1">
+              {isLoadingUser ? 'Loading...' : selectedUser ? 'Admin view of selected user.' : 'Select a user to view details.'}
+            </p>
+          </div>
+        </div>
+
+        {selectedUser ? (
+          <div className="p-6">
+            <div className="flex flex-col lg:flex-row lg:gap-6 gap-4">
+              <div className="flex flex-col items-start gap-3 lg:w-72">
+                <div className="flex items-center gap-3">
+                  {selectedUser.avatar ? (
+                    <img
+                      src={selectedUser.avatar}
+                      alt={selectedUser.name}
+                      className="w-16 h-16 rounded-full object-cover border border-primary-200"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
+                      {selectedUser.name?.[0] || '?'}
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-semibold text-primary-900">{selectedUser.name}</p>
+                    <p className="text-sm text-primary-500">{selectedUser.email}</p>
+                  </div>
+                </div>
+
+                <div className="w-full">
+                  <p className="text-sm font-semibold text-primary-700 mb-2">Selfie</p>
+                  {selectedUser.selfieImage ? (
+                    <img
+                      src={selectedUser.selfieImage}
+                      alt="User selfie"
+                      className="w-60 max-w-full h-40 object-cover rounded-2xl border border-primary-200"
+                    />
+                  ) : (
+                    <div className="text-sm text-primary-500">No selfie on file.</div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <DetailRow label="Phone" value={selectedUser.phone || '-'} />
+                <DetailRow label="Role" value={selectedUser.role || '-'} />
+                <DetailRow
+                  label="Selfie Verified"
+                  value={selectedUser.selfieVerifiedAt ? new Date(selectedUser.selfieVerifiedAt).toLocaleString() : 'Not verified'}
+                />
+                <DetailRow label="Is Active" value={selectedUser.isActive ? 'Yes' : 'No'} />
+                <DetailRow label="Joined" value={selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '-'} />
+                <DetailRow label="Bio" value={selectedUser.bio || '-'} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="p-12 text-center text-primary-500">Select a user to view full details.</div>
+        )}
       </div>
 
       {editingInstructor && (
@@ -485,6 +577,15 @@ function UsersTab({ users, onDelete, onUpdateInstructor }) {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-primary-500">{label}</p>
+      <p className="text-sm font-medium text-primary-900 break-words">{String(value)}</p>
     </div>
   )
 }
@@ -616,12 +717,35 @@ function CoursesTab({ courses, onApprove, token }) {
   )
 }
 
-function OrdersTab({ orders }) {
+function OrdersTab({ orders, token, onRefresh }) {
+  const [isProcessing, setIsProcessing] = useState(false)
+
+  const updateOrderStatus = async (orderId, action) => {
+    setIsProcessing(true)
+    try {
+      await axios.put(
+        `${API_URL}/admin/orders/${orderId}/${action}`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+      toast.success(action === 'accept' ? 'Order accepted' : 'Order rejected')
+      if (typeof onRefresh === 'function') await onRefresh()
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to update order')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-      <div className="p-6 border-b border-primary-100">
-        <h3 className="text-lg font-bold text-primary-900">Recent Orders</h3>
+      <div className="p-6 border-b border-primary-100 flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-bold text-primary-900">Recent Orders</h3>
+          <p className="text-sm text-primary-500 mt-1">Pending orders must be approved from the admin panel.</p>
+        </div>
       </div>
+
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-primary-50">
@@ -631,32 +755,69 @@ function OrdersTab({ orders }) {
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Course</th>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Amount</th>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Status</th>
+              <th className="px-6 py-4 text-right text-sm font-semibold text-primary-700">Admin Actions</th>
             </tr>
           </thead>
+
           <tbody className="divide-y divide-primary-100">
-            {orders.map((order) => (
-              <tr key={order._id} className="hover:bg-primary-50/50">
-                <td className="px-6 py-4 font-mono text-sm text-primary-600">
-                  #{order._id.slice(-8)}
-                </td>
-                <td className="px-6 py-4 text-primary-900">{order.user?.name}</td>
-                <td className="px-6 py-4 text-primary-600">{order.course?.title}</td>
-                <td className="px-6 py-4 font-medium text-primary-900">
-                  PKR {order.amount}
-                </td>
-                <td className="px-6 py-4">
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    order.paymentStatus === 'completed'
-                      ? 'bg-green-100 text-green-700'
-                      : order.paymentStatus === 'pending'
-                      ? 'bg-yellow-100 text-yellow-700'
-                      : 'bg-red-100 text-red-700'
-                  }`}>
-                    {order.paymentStatus}
-                  </span>
+            {orders.map((order) => {
+              const statusClass =
+                order.paymentStatus === 'completed'
+                  ? 'bg-green-100 text-green-700'
+                  : order.paymentStatus === 'pending'
+                    ? 'bg-yellow-100 text-yellow-700'
+                    : 'bg-red-100 text-red-700'
+
+              return (
+                <tr key={order._id} className="hover:bg-primary-50/50">
+                  <td className="px-6 py-4 font-mono text-sm text-primary-600">
+                    #{order._id.slice(-8)}
+                  </td>
+                  <td className="px-6 py-4 text-primary-900">{order.user?.name || '-'}</td>
+                  <td className="px-6 py-4 text-primary-600">{order.course?.title || '-'}</td>
+                  <td className="px-6 py-4 font-medium text-primary-900">
+                    PKR {order.amount}
+                  </td>
+
+                  <td className="px-6 py-4">
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusClass}`}>
+                      {order.paymentStatus}
+                    </span>
+                  </td>
+
+                  <td className="px-6 py-4 text-right">
+                    {order.paymentStatus === 'pending' ? (
+                      <div className="flex justify-end gap-3">
+                        <button
+                          disabled={isProcessing}
+                          onClick={() => updateOrderStatus(order._id, 'accept')}
+                          className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-60"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          disabled={isProcessing}
+                          onClick={() => updateOrderStatus(order._id, 'reject')}
+                          className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors disabled:opacity-60"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-primary-500">—</div>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+
+            {orders.length === 0 && (
+              <tr>
+                <td colSpan={6} className="p-12 text-center text-primary-500">
+                  No orders found
                 </td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
       </div>
