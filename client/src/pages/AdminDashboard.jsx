@@ -7,7 +7,8 @@ import axios from 'axios'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
 
-const API_URL = import.meta.env.VITE_API_URL || '/api'
+// Force local backend URL for seamless local testing environment
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null)
@@ -101,7 +102,7 @@ export default function AdminDashboard() {
       })
       toast.success('Instructor updated')
       fetchDashboardData()
-    } catch (error) {
+    } catch {
       toast.error(error.response?.data?.message || 'Failed to update instructor')
       throw error
     }
@@ -279,14 +280,9 @@ function StatCard({ icon: Icon, label, value, trend, color }) {
 
 function UsersTab({ users, onDelete, onUpdateInstructor, token }) {
   const [editingInstructor, setEditingInstructor] = useState(null)
-  const [formData, setFormData] = useState({
-    name: '',
-    avatar: '',
-    bio: ''
-  })
+  const [formData, setFormData] = useState({ name: '', avatar: '', bio: '' })
   const [avatarPreview, setAvatarPreview] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [selectedUser, setSelectedUser] = useState(null)
   const [isLoadingUser, setIsLoadingUser] = useState(false)
@@ -652,7 +648,7 @@ function CoursesTab({ courses, onApprove, token }) {
         )}
       </div>
       <div className="divide-y divide-primary-100">
-        {localCourses.map((course, index) => (
+        ={localCourses.map((course, index) => (
           <div key={course._id} className="p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between hover:bg-primary-50/50">
             <div className="flex items-center gap-4">
               <div className="flex flex-col items-center gap-1 text-primary-300">
@@ -824,7 +820,6 @@ function OrdersTab({ orders, token, onRefresh }) {
     </div>
   )
 }
-
 
 function TestimonialsTab({ testimonials, onApprove, onReject }) {
   return (
