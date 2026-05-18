@@ -19,12 +19,11 @@ router.get('/stats', auth, adminOnly, async (req, res) => {
     const totalUsers = await User.countDocuments();
     const totalCourses = await Course.countDocuments();
     const totalOrders = await Order.countDocuments({ paymentStatus: 'completed' });
-    
+
     const revenue = await Order.aggregate([
       { $match: { paymentStatus: 'completed' } },
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
-    
     const monthlyRevenue = await Order.aggregate([
       { $match: { paymentStatus: 'completed' } },
       {
@@ -36,7 +35,7 @@ router.get('/stats', auth, adminOnly, async (req, res) => {
       { $sort: { _id: -1 } },
       { $limit: 6 }
     ]);
-    
+
     res.json({
       totalUsers,
       totalCourses,
@@ -54,6 +53,21 @@ router.get('/users', auth, adminOnly, async (req, res) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
     res.json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// ==========================================
+// FEATURE 1: GET SINGLE USER DETAILS (FIX FOR 404)
+// ==========================================
+router.get('/users/:id', auth, adminOnly, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'User database mein nahi mila' });
+    }
+    res.json(user);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -151,7 +165,6 @@ router.put('/instructors/:id', auth, adminOnly, async (req, res) => {
     if (!instructor.name) {
       return res.status(400).json({ message: 'Instructor name is required' });
     }
-
     await instructor.save();
 
     res.json({
@@ -180,53 +193,34 @@ router.get('/orders', auth, adminOnly, async (req, res) => {
   }
 });
 
-// Get User Details (full, admin-only)
-router.get('/users/:id', auth, adminOnly, async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id).select('-password').lean();
-    if (!user) return res.status(404).json({ message: 'User not found' });
-    res.json(user);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Admin Approve / Reject Orders
+// ==========================================
+// FEATURE 2: ADMIN ORDER APPROVAL (ACCEPT / REJECT)
+// ==========================================
+// Order Accept Route
 router.put('/orders/:id/accept', auth, adminOnly, async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ message: 'Order not found' });
-
-    if (order.paymentStatus !== 'pending') {
-      return res.status(400).json({ message: 'Order is not pending approval' });
-    }
-
-    order.paymentStatus = 'completed';
-    // If not already set (in case payment simulation didn't run), fill these for UI consistency
-    if (!order.transactionId) order.transactionId = 'TXN' + Date.now();
-    if (!order.paidAt) order.paidAt = new Date();
-
-    await order.save();
-    res.json(order);
+    const order = await Order.findByIdAndUpdate(
+      req.params.id,
+      { paymentStatus: 'completed' },
+      { new: true }
+    );
+    if (!order) return res.status(404).json({ message: 'Order nahi mila' });
+    res.json({ message: 'Order successfully accepted', order });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 });
 
+// Order Reject Route
 router.put('/orders/:id/reject', auth, adminOnly, async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ message: 'Order not found' });
-
-    if (order.paymentStatus !== 'pending') {
-      return res.status(400).json({ message: 'Order is not pending approval' });
-    }
-
-    // Admin rejected the order
-    order.paymentStatus = 'rejected';
-
-    await order.save();
-    res.json(order);
+    const order = await Order.findByIdAndUpdate(
+      req.params.id,
+      { paymentStatus: 'rejected' },
+      { new: true }
+    );
+    if (!order) return res.status(404).json({ message: 'Order nahi mila' });
+    res.json({ message: 'Order successfully rejected', order });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -9,7 +9,8 @@ export const auth = async (req, res, next) => {
     if (!token) return res.status(401).json({ message: 'Access denied' });
     
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'seekhopunjabsecret');
-    req.user = await User.findById(decoded.id).select('-password');
+    const userId = decoded?.id || decoded?._id || decoded?.userId;
+    req.user = await User.findById(userId).select('-password');
     
     if (!req.user) return res.status(401).json({ message: 'User not found' });
     

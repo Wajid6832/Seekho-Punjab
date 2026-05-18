@@ -102,7 +102,7 @@ export default function AdminDashboard() {
       })
       toast.success('Instructor updated')
       fetchDashboardData()
-    } catch {
+    } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update instructor')
       throw error
     }
@@ -288,6 +288,11 @@ function UsersTab({ users, onDelete, onUpdateInstructor, token }) {
   const [isLoadingUser, setIsLoadingUser] = useState(false)
 
   const fetchUserDetails = async (userId) => {
+    if (selectedUserId === userId) {
+      setSelectedUserId(null)
+      setSelectedUser(null)
+      return
+    }
     setIsLoadingUser(true)
     try {
       const config = { headers: { Authorization: `Bearer ${token}` } }
@@ -367,133 +372,137 @@ function UsersTab({ users, onDelete, onUpdateInstructor, token }) {
             </thead>
             <tbody className="divide-y divide-primary-100">
               {users.map((user) => (
-                <tr
-                  key={user._id}
-                  className={`hover:bg-primary-50/50 cursor-pointer ${selectedUserId === user._id ? 'bg-primary-50/80' : ''}`}
-                  onClick={() => fetchUserDetails(user._id)}
-                >
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      {user.avatar ? (
-                        <img
-                          src={user.avatar}
-                          alt={user.name}
-                          className="w-10 h-10 rounded-full object-cover border border-primary-200"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
-                          {user.name?.[0] || '?'}
+                <>
+                  <tr
+                    key={user._id}
+                    className={`hover:bg-primary-50/50 cursor-pointer ${selectedUserId === user._id ? 'bg-primary-50/80' : ''}`}
+                    onClick={() => fetchUserDetails(user._id)}
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        {user.avatar ? (
+                          <img
+                            src={user.avatar}
+                            alt={user.name}
+                            className="w-10 h-10 rounded-full object-cover border border-primary-200"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
+                            {user.name?.[0] || '?'}
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-medium text-primary-900">{user.name}</p>
+                          <p className="text-sm text-primary-500">{user.email}</p>
                         </div>
-                      )}
-                      <div>
-                        <p className="font-medium text-primary-900">{user.name}</p>
-                        <p className="text-sm text-primary-500">{user.email}</p>
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      user.role === 'admin'
-                        ? 'bg-purple-100 text-purple-700'
-                        : user.role === 'instructor'
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'bg-green-100 text-green-700'
-                    }`}>
-                      {user.role}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-primary-600">
-                    {new Date(user.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-3">
-                      {user.role === 'instructor' && (
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                        user.role === 'admin'
+                          ? 'bg-purple-100 text-purple-700'
+                          : user.role === 'instructor'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-green-100 text-green-700'
+                      }`}>
+                        {user.role}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-primary-600">
+                      {new Date(user.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex justify-end gap-3">
+                        {user.role === 'instructor' && (
+                          <button
+                            onClick={() => startEditingInstructor(user)}
+                            className="text-blue-500 hover:text-blue-700"
+                            title="Edit instructor"
+                          >
+                            <Pencil className="w-5 h-5" />
+                          </button>
+                        )}
                         <button
-                          onClick={() => startEditingInstructor(user)}
-                          className="text-blue-500 hover:text-blue-700"
-                          title="Edit instructor"
+                          onClick={() => onDelete(user._id)}
+                          className="text-red-500 hover:text-red-700"
+                          title="Delete user"
                         >
-                          <Pencil className="w-5 h-5" />
+                          <XCircle className="w-5 h-5" />
                         </button>
-                      )}
-                      <button
-                        onClick={() => onDelete(user._id)}
-                        className="text-red-500 hover:text-red-700"
-                        title="Delete user"
-                      >
-                        <XCircle className="w-5 h-5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {selectedUserId === user._id && (
+                    <tr key={`details-${user._id}`}>
+                      <td colSpan={4} className="bg-primary-50/40 px-6 py-6 border-t border-b border-primary-100">
+                        {isLoadingUser ? (
+                          <div className="text-sm text-primary-500 p-2">Loading details...</div>
+                        ) : selectedUser ? (
+                          <div className="flex flex-col lg:flex-row lg:gap-6 gap-4">
+                            <div className="flex flex-col items-start gap-3 lg:w-72">
+                              <div className="flex items-center gap-3">
+                                {selectedUser.avatar ? (
+                                  <img
+                                    src={selectedUser.avatar}
+                                    alt={selectedUser.name}
+                                    className="w-16 h-16 rounded-full object-cover border border-primary-200"
+                                  />
+                                ) : (
+                                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
+                                    {selectedUser.name?.[0] || '?'}
+                                  </div>
+                                )}
+                                <div>
+                                  <p className="font-semibold text-primary-900">{selectedUser.name}</p>
+                                  <p className="text-sm text-primary-500">{selectedUser.email}</p>
+                                </div>
+                              </div>
+
+                              <div className="w-full">
+                                <p className="text-sm font-semibold text-primary-700 mb-2">Selfie</p>
+                                {selectedUser.selfieImage ? (
+                                  <img
+                                    src={selectedUser.selfieImage}
+                                    alt="User selfie"
+                                    className="w-60 max-w-full h-40 object-cover rounded-2xl border border-primary-200"
+                                  />
+                                ) : (
+                                  <div className="text-sm text-primary-500">No selfie on file.</div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <DetailRow label="Phone" value={selectedUser.phone || '-'} />
+                              <DetailRow label="Role" value={selectedUser.role || '-'} />
+                              <DetailRow
+                                label="Selfie Verified"
+                                value={selectedUser.selfieVerifiedAt ? new Date(selectedUser.selfieVerifiedAt).toLocaleString() : 'Not verified'}
+                              />
+                              <DetailRow label="Is Active" value={selectedUser.isActive ? 'Yes' : 'No'} />
+                              <DetailRow label="Joined" value={selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '-'} />
+                              <DetailRow label="Bio" value={selectedUser.bio || '-'} />
+                            </div>
+
+                            <div className="self-start lg:self-end">
+                              <button
+                                onClick={() => { setSelectedUserId(null); setSelectedUser(null); }}
+                                className="text-xs px-3 py-1.5 bg-primary-200 hover:bg-primary-300 text-primary-700 rounded-lg transition font-medium"
+                              >
+                                Close
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )}
+                </>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-        <div className="p-6 border-b border-primary-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-primary-900">User Details</h3>
-            <p className="text-sm text-primary-500 mt-1">
-              {isLoadingUser ? 'Loading...' : selectedUser ? 'Admin view of selected user.' : 'Select a user to view details.'}
-            </p>
-          </div>
-        </div>
-
-        {selectedUser ? (
-          <div className="p-6">
-            <div className="flex flex-col lg:flex-row lg:gap-6 gap-4">
-              <div className="flex flex-col items-start gap-3 lg:w-72">
-                <div className="flex items-center gap-3">
-                  {selectedUser.avatar ? (
-                    <img
-                      src={selectedUser.avatar}
-                      alt={selectedUser.name}
-                      className="w-16 h-16 rounded-full object-cover border border-primary-200"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
-                      {selectedUser.name?.[0] || '?'}
-                    </div>
-                  )}
-                  <div>
-                    <p className="font-semibold text-primary-900">{selectedUser.name}</p>
-                    <p className="text-sm text-primary-500">{selectedUser.email}</p>
-                  </div>
-                </div>
-
-                <div className="w-full">
-                  <p className="text-sm font-semibold text-primary-700 mb-2">Selfie</p>
-                  {selectedUser.selfieImage ? (
-                    <img
-                      src={selectedUser.selfieImage}
-                      alt="User selfie"
-                      className="w-60 max-w-full h-40 object-cover rounded-2xl border border-primary-200"
-                    />
-                  ) : (
-                    <div className="text-sm text-primary-500">No selfie on file.</div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DetailRow label="Phone" value={selectedUser.phone || '-'} />
-                <DetailRow label="Role" value={selectedUser.role || '-'} />
-                <DetailRow
-                  label="Selfie Verified"
-                  value={selectedUser.selfieVerifiedAt ? new Date(selectedUser.selfieVerifiedAt).toLocaleString() : 'Not verified'}
-                />
-                <DetailRow label="Is Active" value={selectedUser.isActive ? 'Yes' : 'No'} />
-                <DetailRow label="Joined" value={selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '-'} />
-                <DetailRow label="Bio" value={selectedUser.bio || '-'} />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="p-12 text-center text-primary-500">Select a user to view full details.</div>
-        )}
       </div>
 
       {editingInstructor && (
@@ -648,7 +657,7 @@ function CoursesTab({ courses, onApprove, token }) {
         )}
       </div>
       <div className="divide-y divide-primary-100">
-        ={localCourses.map((course, index) => (
+        {localCourses.map((course, index) => (
           <div key={course._id} className="p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between hover:bg-primary-50/50">
             <div className="flex items-center gap-4">
               <div className="flex flex-col items-center gap-1 text-primary-300">
@@ -724,7 +733,7 @@ function OrdersTab({ orders, token, onRefresh }) {
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       )
-      toast.success(action === 'accept' ? 'Order accepted' : 'Order rejected')
+      toast.success(action === 'accept' ? 'Order completed' : 'Order rejected')
       if (typeof onRefresh === 'function') await onRefresh()
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Failed to update order')
@@ -747,7 +756,7 @@ function OrdersTab({ orders, token, onRefresh }) {
           <thead className="bg-primary-50">
             <tr>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Order ID</th>
-              <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Customer</th>
+              <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Customer Details</th>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Course</th>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Amount</th>
               <th className="px-6 py-4 text-left text-sm font-semibold text-primary-700">Status</th>
@@ -757,33 +766,35 @@ function OrdersTab({ orders, token, onRefresh }) {
 
           <tbody className="divide-y divide-primary-100">
             {orders.map((order) => {
-                  const statusClass =
-                order.paymentStatus === 'completed'
-                  ? 'bg-green-100 text-green-700'
-                  : order.paymentStatus === 'pending'
-                    ? 'bg-yellow-100 text-yellow-700'
-                    : order.paymentStatus === 'rejected'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-red-100 text-red-700'
+              // Use ONLY paymentStatus (requirement: show Pending after successful payment until admin Accept)
+              const rawStatus = String(order.paymentStatus || '').toLowerCase()
 
-                  const statusLabel =
-                    order.paymentStatus === 'completed'
-                      ? 'Accepted'
-                      : order.paymentStatus === 'pending'
-                        ? 'Pending'
-                        : order.paymentStatus === 'rejected'
-                          ? 'Rejected'
-                          : order.paymentStatus
+              let statusLabel = 'Pending'
+              let statusClass = 'bg-yellow-100 text-yellow-700'
+
+              if (rawStatus === 'completed') {
+                statusLabel = 'Completed'
+                statusClass = 'bg-green-100 text-green-700'
+              } else if (rawStatus === 'rejected') {
+                statusLabel = 'Rejected'
+                statusClass = 'bg-red-100 text-red-700'
+              } else {
+                statusLabel = 'Pending'
+                statusClass = 'bg-yellow-100 text-yellow-700'
+              }
 
               return (
                 <tr key={order._id} className="hover:bg-primary-50/50">
                   <td className="px-6 py-4 font-mono text-sm text-primary-600">
-                    #{order._id.slice(-8)}
+                    #{order._id?.slice(-8).toUpperCase() || 'N/A'}
                   </td>
-                  <td className="px-6 py-4 text-primary-900">{order.user?.name || '-'}</td>
-                  <td className="px-6 py-4 text-primary-600">{order.course?.title || '-'}</td>
+                  <td className="px-6 py-4">
+                    <div className="font-semibold text-primary-900 text-sm">{order.user?.name || 'Guest User'}</div>
+                    <div className="text-xs text-primary-500">{order.user?.email || order.user?.phone || 'no-contact'}</div>
+                  </td>
+                  <td className="px-6 py-4 text-primary-600">{order.course?.title || order.item?.name || '-'}</td>
                   <td className="px-6 py-4 font-medium text-primary-900">
-                    PKR {order.amount}
+                    PKR {order.amount?.toLocaleString() || '0'}
                   </td>
 
                   <td className="px-6 py-4">
@@ -793,25 +804,25 @@ function OrdersTab({ orders, token, onRefresh }) {
                   </td>
 
                   <td className="px-6 py-4 text-right">
-                    {order.paymentStatus === 'pending' ? (
+                    {statusLabel === 'Pending' ? (
                       <div className="flex justify-end gap-3">
                         <button
                           disabled={isProcessing}
                           onClick={() => updateOrderStatus(order._id, 'accept')}
-                          className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-60"
+                          className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-60 text-xs font-semibold shadow-sm"
                         >
                           Accept
                         </button>
                         <button
                           disabled={isProcessing}
                           onClick={() => updateOrderStatus(order._id, 'reject')}
-                          className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors disabled:opacity-60"
+                          className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors disabled:opacity-60 text-xs font-semibold shadow-sm"
                         >
                           Reject
                         </button>
                       </div>
                     ) : (
-                      <div className="text-sm text-primary-500">—</div>
+                      <div className="text-sm text-primary-500 pr-4">—</div>
                     )}
                   </td>
                 </tr>
@@ -845,15 +856,23 @@ function TestimonialsTab({ testimonials, onApprove, onReject }) {
               <div>
                 <h4 className="font-semibold text-primary-900">{item.name} ({item.role})</h4>
                 <p className="text-sm text-primary-600 mt-1">Course: {item.course?.title || 'N/A'}</p>
-                <p className="text-sm text-primary-500">User: {item.user?.name || 'Unknown'} ({item.user?.email || 'no-email'})</p>
+                <p className="text-sm text-primary-500">
+                  User: {item.user?.name || item.name || 'Unknown'} ({item.user?.email || item.user?.phone || 'no-email'})
+                </p>
                 <p className="mt-3 text-primary-700">"{item.feedback}"</p>
                 {item.impact && <p className="text-sm text-primary-600 mt-2">Impact: {item.impact}</p>}
-                <span className={`inline-flex mt-3 px-3 py-1 rounded-full text-xs font-semibold ${item.status === 'approved' ? 'bg-green-100 text-green-700' : item.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                <span className={`inline-flex mt-3 px-3 py-1 rounded-full text-xs font-semibold ${
+                  item.status === 'approved' || item.status === 'success' 
+                    ? 'bg-green-100 text-green-700' 
+                    : item.status === 'rejected' || item.status === 'failed' 
+                    ? 'bg-red-100 text-red-700' 
+                    : 'bg-yellow-100 text-yellow-700'
+                }`}>
                   {item.status || 'pending'}
                 </span>
               </div>
               <div className="flex gap-3">
-                {item.status !== 'approved' && (
+                {item.status !== 'approved' && item.status !== 'success' && (
                   <button
                     onClick={() => onApprove(item._id)}
                     className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
@@ -861,7 +880,7 @@ function TestimonialsTab({ testimonials, onApprove, onReject }) {
                     Approve
                   </button>
                 )}
-                {item.status !== 'rejected' && (
+                {item.status !== 'rejected' && item.status !== 'failed' && (
                   <button
                     onClick={() => onReject(item._id)}
                     className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
