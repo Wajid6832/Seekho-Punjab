@@ -2,7 +2,16 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import axios from 'axios'
 
-const API_URL = import.meta.env.VITE_API_URL || '/api'
+// --- SMART PRODUCTION READY DYNAMIC API URL RESOLUTION ---
+const getDynamicAPIURL = () => {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return 'http://localhost:5000/api'; 
+  }
+  return import.meta.env.VITE_API_URL || 'https://seekhopunjab.com/api';
+};
+
+const API_URL = getDynamicAPIURL();
 const MASTER_ADMIN_EMAIL = (import.meta.env.VITE_MASTER_ADMIN_EMAIL || 'admin@seekhopunjab.com').trim().toLowerCase()
 const isMasterAdminUser = (user) => user?.role === 'admin' && String(user?.email || '').trim().toLowerCase() === MASTER_ADMIN_EMAIL
 
@@ -60,7 +69,7 @@ export const useAuthStore = create(
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Login failed' }
         }
       },
 
@@ -71,6 +80,18 @@ export const useAuthStore = create(
             verificationToken,
             selfieImage
           })
+
+          if (res.data.success === false) {
+            set({ isLoading: false })
+            return {
+              success: false,
+              error: res.data.message,
+              similarity: res.data.similarity,
+              attemptsLeft: res.data.attemptsLeft,
+              verificationToken: res.data.verificationToken,
+              otpVerificationAvailable: Boolean(res.data.otpVerificationAvailable)
+            }
+          }
 
           const { token, user } = res.data
           localStorage.setItem('token', token)
@@ -88,7 +109,55 @@ export const useAuthStore = create(
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return {
+            success: false,
+            error: error.response?.data?.message,
+            similarity: error.response?.data?.similarity,
+            attemptsLeft: error.response?.data?.attemptsLeft,
+            verificationToken: error.response?.data?.verificationToken,
+            otpVerificationAvailable: Boolean(error.response?.data?.otpVerificationAvailable)
+          }
+        }
+      },
+
+      requestLoginOtp: async (verificationToken) => {
+        set({ isLoading: true })
+        try {
+          const res = await axios.post(`${API_URL}/auth/request-login-otp`, { verificationToken })
+          set({ isLoading: false })
+          return {
+            success: true,
+            otpToken: res.data.otpToken,
+            message: res.data.message
+          }
+        } catch (error) {
+          set({ isLoading: false })
+          return { success: false, error: error.response?.data?.message || 'Failed to send OTP. Please try again.' }
+        }
+      },
+
+      verifyLoginOtp: async (otpToken, otp) => {
+        set({ isLoading: true })
+        try {
+          const res = await axios.post(`${API_URL}/auth/verify-login-otp`, { otpToken, otp })
+          const { token, user } = res.data
+
+          localStorage.setItem('token', token)
+          localStorage.setItem('user', JSON.stringify(user))
+          axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+
+          set({
+            token,
+            user,
+            isAuthenticated: true,
+            initialized: true,
+            isLoading: false,
+            requiresPasswordChange: Boolean(res.data.requiresPasswordChange)
+          })
+          return { success: true }
+        } catch (error) {
+          set({ isLoading: false })
+          return { success: false, error: error.response?.data?.message || 'Invalid OTP' }
         }
       },
 
@@ -112,7 +181,7 @@ export const useAuthStore = create(
           }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Failed to send OTP' }
         }
       },
 
@@ -130,7 +199,7 @@ export const useAuthStore = create(
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Invalid registration OTP' }
         }
       },
 
@@ -147,7 +216,7 @@ export const useAuthStore = create(
           }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Failed to request reset OTP' }
         }
       },
 
@@ -163,7 +232,7 @@ export const useAuthStore = create(
           return { success: true, message: res.data.message }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Failed to reset password' }
         }
       },
 
@@ -177,7 +246,7 @@ export const useAuthStore = create(
           return { success: true, user }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Update failed' }
         }
       },
 
@@ -189,7 +258,7 @@ export const useAuthStore = create(
           return { success: true }
         } catch (error) {
           set({ isLoading: false })
-          return { success: false, error: error.response?.data?.message }
+          return { success: false, error: error.response?.data?.message || 'Password change failed' }
         }
       },
 

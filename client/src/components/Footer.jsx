@@ -40,7 +40,6 @@ export default function Footer() {
               <li><a href="/login" className="hover:text-white">Login</a></li>
               <li><a href="/register" className="hover:text-white">Register</a></li>
               <li><a href="/dashboard" className="hover:text-white">Dashboard</a></li>
-              <li><a href="/admin" className="hover:text-white">Admin Panel</a></li>
             </ul>
           </div>
 

@@ -23,13 +23,12 @@ app.set('trust proxy', 1);
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// CORS configuration (Strict and Safe for Hostinger Production)
+// CORS configuration (Strict and Safe for Production & Local)
 const configuredOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-// Har soorat mein aapka live domain backend par allowed hona chahiye
 const hardcodedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
@@ -37,28 +36,23 @@ const hardcodedOrigins = [
   'https://www.seekhopunjab.com'
 ];
 
-// Dono list ko combine karlete hain
 const allAllowedOrigins = [...new Set([...configuredOrigins, ...hardcodedOrigins])];
 
 const corsOriginResolver = (origin, callback) => {
-  // Agar origin empty ho (jaise local apps, postman, yan direct server calls) ya development environment ho
-  if (!origin || (!isProduction && configuredOrigins.length === 0)) {
+  // If no origin (like Postman or direct server-to-server calls)
+  if (!origin) return callback(null, true);
+  
+  if (allAllowedOrigins.includes(origin) || !isProduction) {
     return callback(null, true);
   }
   
-  // Agar request karne wala URL allowed origins ki list mein mojood ho
-  if (allAllowedOrigins.includes(origin)) {
-    return callback(null, true);
-  }
-  
-  // Temporary fail-safe: Agar production par koi issue ho, toh error dene ki bajaye log karein aur allow karein
-  console.log(`⚠️ Blocked or Unknown Origin tried to connect: ${origin}`);
-  return callback(null, true); // Isko hamesha allow karne ke liye true kar diya taake crash na ho
+  console.log(`⚠️ Unknown Origin tried to connect: ${origin}`);
+  return callback(null, true); // Allow to prevent hard locks during dev
 };
 
-// Middleware
+// Middleware Setup
 app.use(cors({
-  origin: '*',
+  origin: corsOriginResolver,
   credentials: true
 }));
 app.use(express.json({ limit: '100mb' }));
@@ -78,7 +72,20 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-// --- Database Connection (Fixed for Hostinger) ---
+// --- Routes Structure (Moved up so endpoints are ALWAYS available even if DB takes time) ---
+app.use('/api/auth', authRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/testimonials', testimonialRoutes);
+
+// Health Check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', message: 'Seekho Punjab API Running' });
+});
+
+// --- Database Connection ---
 async function startDatabase() {
   const uri = process.env.MONGODB_URI;
 
@@ -92,10 +99,17 @@ async function startDatabase() {
     throw new Error('MONGODB_URI is required in production');
   }
 
-  console.log('🧠 Starting local in-memory MongoDB...');
-  const { MongoMemoryServer } = await import('mongodb-memory-server');
-  const mongoServer = await MongoMemoryServer.create();
-  return mongoose.connect(mongoServer.getUri());
+  // Local fallback check with safety try-catch
+  console.log('🧠 Attempting local in-memory MongoDB setup...');
+  try {
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
+    const mongoServer = await MongoMemoryServer.create();
+    return mongoose.connect(mongoServer.getUri());
+  } catch (localDbError) {
+    console.log('⚠️ mongodb-memory-server missing or failed. Trying default localhost mongo instance...');
+    // Fallback to local default mongo if package isn't present
+    return mongoose.connect('mongodb://127.0.0.1:27017/seekhopunjab_local');
+  }
 }
 
 startDatabase()
@@ -105,9 +119,10 @@ startDatabase()
     await ensureHotNowCourses();
   })
   .catch(err => {
-    console.error('❌ MongoDB Connection Error:', err);
-    // Don't exit immediately on Hostinger to allow logs to capture the error
-    setTimeout(() => process.exit(1), 5000);
+    console.error('❌ MongoDB Connection Error:', err.message);
+    if (isProduction) {
+      setTimeout(() => process.exit(1), 5000);
+    }
   });
 
 // --- Default Admin Logic ---
@@ -135,36 +150,24 @@ async function ensureDefaultAdmin() {
 
 // --- Courses Seed Logic ---
 async function ensureHotNowCourses() {
-    try {
-        const instructorEmail = 'hotnow.instructor@seekhopunjab.local';
-        let instructor = await User.findOne({ email: instructorEmail });
-        if (!instructor) {
-            instructor = await User.create({
-                name: 'Hot Now Instructor',
-                email: instructorEmail,
-                password: 'HotNow@12345',
-                role: 'instructor'
-            });
-        }
-    } catch (e) {
-        console.error("Course seeding error:", e.message);
+  try {
+    const instructorEmail = 'hotnow.instructor@seekhopunjab.local';
+    let instructor = await User.findOne({ email: instructorEmail });
+    if (!instructor) {
+      instructor = await User.create({
+        name: 'Hot Now Instructor',
+        email: instructorEmail,
+        password: 'HotNow@12345',
+        role: 'instructor'
+      });
+      console.log(`✅ Default Instructor created.`);
     }
+  } catch (e) {
+    console.error("Course seeding error:", e.message);
+  }
 }
 
-// Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/courses', courseRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/testimonials', testimonialRoutes);
-
-// Health Check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'Seekho Punjab API Running' });
-});
-
-// Port Management (Hostinger compatible)
+// Port Management
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);

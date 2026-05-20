@@ -46,9 +46,6 @@ export default function Register() {
       if (result.success) {
         setOtpToken(result.otpToken)
         toast.success(result.message || 'OTP sent to your email')
-        if (result.debugOtp) {
-          toast(`Dev OTP: ${result.debugOtp}`)
-        }
       } else {
         toast.error(result.error || 'Failed to send OTP')
       }
@@ -140,11 +137,16 @@ export default function Register() {
                   type="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  pattern="^(\+92|0)[0-9]{10}$"
+                  title="Please enter a valid Pakistani phone number (e.g., 03001234567 or +923001234567)"
                   className="w-full pl-12 pr-4 py-3 border-2 border-primary-100 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  placeholder="+92-300-0000000"
+                  placeholder="+92 300 1234567"
                   required
                 />
               </div>
+              <p className="text-xs text-primary-500 mt-1.5 px-1">
+                Note: Only Pakistan phone numbers with <span className="font-semibold text-primary-700">+92</span> or <span className="font-semibold text-primary-700">0</span> prefix are allowed.
+              </p>
             </div>
 
             <div>

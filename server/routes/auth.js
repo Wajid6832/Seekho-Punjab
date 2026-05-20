@@ -9,6 +9,7 @@ import User from '../models/User.js';
 import LoginHistory from '../models/LoginHistory.js';
 import PendingSignup from '../models/PendingSignup.js';
 import PendingPasswordReset from '../models/PendingPasswordReset.js';
+import PendingLoginOtp from '../models/PendingLoginOtp.js';
 import { compareSelfies } from '../utils/selfieVerification.js';
 import { encryptText, decryptText } from '../utils/crypto.js';
 
@@ -20,12 +21,15 @@ const FRONTEND_URL =
   process.env.FRONTEND_URL ||
   (process.env.NODE_ENV === 'production' ? 'https://seekhopunjab.com' : 'http://localhost:5173');
 
-// Helper function to check if Google OAuth is configured (evaluated at request time)
+const SELFIE_FAILURE_THRESHOLD = 3;
+const LOGIN_OTP_EXPIRY_MINUTES = 10;
+
+// Helper function to check if Google OAuth is configured
 const isGoogleOAuthConfigured = () => {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 };
 
-// Get Google credentials (evaluated at request time)
+// Get Google credentials
 const getGoogleCredentials = () => ({
   clientID: process.env.GOOGLE_CLIENT_ID,
   clientSecret: process.env.GOOGLE_CLIENT_SECRET
@@ -33,18 +37,6 @@ const getGoogleCredentials = () => ({
 
 const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
-  : null;
-
-const smtpTransport = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
-  ? nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  })
   : null;
 
 const normalizeEmail = (value = '') => String(value).trim().toLowerCase();
@@ -70,12 +62,10 @@ const sendOtpToPhone = async (phone, otp) => {
   } else {
     console.log("⚠️ Twilio variables missing in process.env!");
   }
-  // Fallback if fails
   console.log(`[Dev Fallback] OTP for ${phone}: ${otp}`);
 };
 
 const sendOtpToEmail = async (email, otp) => {
-  // Request ke waqt fresh transport create karna
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
     try {
       const transport = nodemailer.createTransport({
@@ -93,7 +83,7 @@ const sendOtpToEmail = async (email, otp) => {
         subject: 'Seekho Punjab Verification OTP',
         text: `Your Seekho Punjab OTP is ${otp}. It expires in 10 minutes.`,
         html: `<p>Your <strong>Seekho Punjab</strong> OTP is <strong>${otp}</strong>.</p><p>This OTP expires in 10 minutes.</p>`
-      });;
+      });
       return;
     } catch (emailError) {
       console.error("❌ Nodemailer SMTP Error:", emailError.message);
@@ -101,11 +91,10 @@ const sendOtpToEmail = async (email, otp) => {
   } else {
     console.log("⚠️ SMTP variables missing in process.env!");
   }
-  // Fallback if fails
   console.log(`[Dev Fallback] OTP for ${email}: ${otp}`);
 };
 
-// JWT Helper
+// JWT Helpers
 const generateToken = (user) => {
   return jwt.sign(
     { id: user._id, email: user.email, role: user.role },
@@ -114,15 +103,36 @@ const generateToken = (user) => {
   );
 };
 
-const generateSelfieChallengeToken = (user, requiresPasswordChange = false) => {
+const generateSelfieChallengeToken = (user, requiresPasswordChange = false, selfieFailureCount = 0) => {
   return jwt.sign(
-    { id: user._id, purpose: 'selfie-login', requiresPasswordChange },
+    { id: user._id, purpose: 'selfie-login', requiresPasswordChange, selfieFailureCount },
     process.env.JWT_SECRET || 'seekhopunjabsecret',
-    { expiresIn: '5m' }
+    { expiresIn: '15m' }
   );
 };
 
-// Helper to initialize Google Strategy on-demand
+const createLoginOtpChallenge = async (user, requiresPasswordChange = false) => {
+  await PendingLoginOtp.deleteMany({ user: user._id });
+
+  const otp = generateOtp();
+  const otpHash = await PendingLoginOtp.hashOtp(otp);
+
+  const pendingLoginOtp = await PendingLoginOtp.create({
+    user: user._id,
+    otpHash,
+    requiresPasswordChange,
+    expiresAt: new Date(Date.now() + LOGIN_OTP_EXPIRY_MINUTES * 60 * 1000)
+  });
+
+  return {
+    pendingLoginOtp,
+    otp,
+    otpToken: pendingLoginOtp._id,
+    debugOtp: process.env.NODE_ENV !== 'production' ? otp : undefined
+  };
+};
+
+// Lazy initialization for Google Strategy
 let googleStrategyInitialized = false;
 const initializeGoogleStrategy = () => {
   if (googleStrategyInitialized || !isGoogleOAuthConfigured()) {
@@ -198,18 +208,18 @@ passport.use(new FacebookStrategy({
   }
 }));
 
-// Local Login
+// Local Login Route
 router.post('/login', async (req, res) => {
   try {
     const { identifier, email, password } = req.body;
     const lookupValue = String(identifier || email || '').trim();
-    const normalizedEmail = normalizeEmail(lookupValue);
-    const normalizedPhone = normalizePhone(lookupValue);
+    const normalizedEmailVal = normalizeEmail(lookupValue);
+    const normalizedPhoneVal = normalizePhone(lookupValue);
 
     const user = await User.findOne({
       $or: [
-        { email: normalizedEmail },
-        { phone: normalizedPhone }
+        { email: normalizedEmailVal },
+        { phone: normalizedPhoneVal }
       ]
     });
 
@@ -226,7 +236,6 @@ router.post('/login', async (req, res) => {
 
     if (user.selfieImage) {
       const verificationToken = generateSelfieChallengeToken(user, requiresPasswordChange);
-      // Save login attempt requiring selfie verification
       await LoginHistory.create({
         user: user._id,
         loginMethod: 'email',
@@ -247,7 +256,6 @@ router.post('/login', async (req, res) => {
     }
 
     const token = generateToken(user);
-    // Save successful login
     await LoginHistory.create({
       user: user._id,
       loginMethod: 'email',
@@ -255,7 +263,9 @@ router.post('/login', async (req, res) => {
       ipAddress: req.ip || req.connection.remoteAddress || '',
       deviceInfo: req.headers['user-agent'] || ''
     });
-    res.json({
+    
+    return res.json({
+      success: true,
       token,
       requiresPasswordChange,
       user: {
@@ -267,10 +277,11 @@ router.post('/login', async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 });
 
+// Verify Selfie Login Route
 router.post('/verify-selfie-login', async (req, res) => {
   const { verificationToken, selfieImage } = req.body;
 
@@ -299,9 +310,11 @@ router.post('/verify-selfie-login', async (req, res) => {
       return res.status(400).json({ message: 'Selfie enrollment not found for this account' });
     }
 
+    const requiresPasswordChange = Boolean(decoded.requiresPasswordChange);
+    const selfieFailureCount = Number(decoded.selfieFailureCount || 0);
+
     const comparison = await compareSelfies(user.selfieImage, selfieImage);
     if (!comparison.isMatch) {
-      // Save failed login attempt with selfie
       await LoginHistory.create({
         user: user._id,
         selfieImage: selfieImage,
@@ -311,16 +324,36 @@ router.post('/verify-selfie-login', async (req, res) => {
         ipAddress: req.ip || req.connection.remoteAddress || '',
         deviceInfo: req.headers['user-agent'] || ''
       });
-      return res.status(401).json({
+
+      const nextSelfieFailureCount = selfieFailureCount + 1;
+      const updatedVerificationToken = generateSelfieChallengeToken(user, requiresPasswordChange, nextSelfieFailureCount);
+
+      if (nextSelfieFailureCount >= SELFIE_FAILURE_THRESHOLD) {
+        return res.status(200).json({
+          success: false,
+          requiresSelfieVerification: true,
+          message: 'Selfie verification failed multiple times. Send an OTP to your email to continue.',
+          similarity: comparison.similarity,
+          otpVerificationAvailable: true,
+          attemptsLeft: 0,
+          verificationToken: updatedVerificationToken
+        });
+      }
+
+      return res.status(200).json({
+        success: false,
         message: 'Selfie verification failed. Please try again.',
-        similarity: comparison.similarity
+        similarity: comparison.similarity,
+        attemptsLeft: Math.max(SELFIE_FAILURE_THRESHOLD - nextSelfieFailureCount, 0),
+        verificationToken: updatedVerificationToken
       });
     }
+
+    await PendingLoginOtp.deleteMany({ user: user._id });
 
     user.selfieVerifiedAt = new Date();
     await user.save();
 
-    // Save successful login with selfie
     await LoginHistory.create({
       user: user._id,
       selfieImage: selfieImage,
@@ -332,8 +365,9 @@ router.post('/verify-selfie-login', async (req, res) => {
 
     const token = generateToken(user);
     return res.json({
+      success: true,
       token,
-      requiresPasswordChange: Boolean(decoded.requiresPasswordChange),
+      requiresPasswordChange,
       user: {
         id: user._id,
         name: user.name,
@@ -347,22 +381,129 @@ router.post('/verify-selfie-login', async (req, res) => {
   }
 });
 
-// Local Register
+// Request Login OTP Route
+router.post('/request-login-otp', async (req, res) => {
+  try {
+    const { verificationToken } = req.body;
+
+    if (!verificationToken) {
+      return res.status(400).json({ message: 'Verification token is required' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(verificationToken, process.env.JWT_SECRET || 'seekhopunjabsecret');
+    } catch (error) {
+      return res.status(401).json({ message: 'Selfie verification token expired or invalid' });
+    }
+
+    if (decoded.purpose !== 'selfie-login') {
+      return res.status(401).json({ message: 'Invalid verification token' });
+    }
+
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (!user.email) {
+      return res.status(400).json({ message: 'Email address not found for this account' });
+    }
+
+    const requiresPasswordChange = Boolean(decoded.requiresPasswordChange);
+    const loginOtpChallenge = await createLoginOtpChallenge(user, requiresPasswordChange);
+    await sendOtpToEmail(user.email, loginOtpChallenge.otp);
+
+    return res.status(200).json({
+      success: true,
+      message: 'OTP sent to your registered email address',
+      otpToken: loginOtpChallenge.otpToken,
+      debugOtp: loginOtpChallenge.debugOtp
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// Verify Login OTP Route
+router.post('/verify-login-otp', async (req, res) => {
+  try {
+    const { otpToken, otp } = req.body;
+
+    if (!otpToken || !otp) {
+      return res.status(400).json({ message: 'OTP token and OTP are required' });
+    }
+
+    const pendingLoginOtp = await PendingLoginOtp.findById(otpToken);
+    if (!pendingLoginOtp) {
+      return res.status(400).json({ message: 'OTP session expired. Please login again.' });
+    }
+
+    if (pendingLoginOtp.expiresAt.getTime() < Date.now()) {
+      await pendingLoginOtp.deleteOne();
+      return res.status(400).json({ message: 'OTP expired. Please login again.' });
+    }
+
+    const otpMatched = await pendingLoginOtp.verifyOtp(String(otp).trim());
+    if (!otpMatched) {
+      pendingLoginOtp.attempts += 1;
+      await pendingLoginOtp.save();
+      return res.status(401).json({ message: 'Invalid OTP' });
+    }
+
+    const user = await User.findById(pendingLoginOtp.user);
+    if (!user) {
+      await pendingLoginOtp.deleteOne();
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.selfieVerifiedAt = new Date();
+    await user.save();
+
+    await PendingLoginOtp.deleteOne({ _id: pendingLoginOtp._id });
+
+    await LoginHistory.create({
+      user: user._id,
+      loginMethod: 'email',
+      loginStatus: 'success',
+      ipAddress: req.ip || req.connection.remoteAddress || '',
+      deviceInfo: req.headers['user-agent'] || ''
+    });
+
+    const token = generateToken(user);
+    return res.json({
+      success: true,
+      token,
+      requiresPasswordChange: Boolean(pendingLoginOtp.requiresPasswordChange),
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        avatar: user.avatar
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// Local Register Route
 router.post('/register/request-otp', async (req, res) => {
   try {
     const { name, email, phone, password, selfieImage } = req.body;
 
-    const normalizedEmail = normalizeEmail(email);
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedEmailVal = normalizeEmail(email);
+    const normalizedPhoneVal = normalizePhone(phone);
 
-    if (!name || !normalizedEmail || !normalizedPhone || !password || !selfieImage) {
+    if (!name || !normalizedEmailVal || !normalizedPhoneVal || !password || !selfieImage) {
       return res.status(400).json({ message: 'Name, email, phone, password, and selfie are required' });
     }
 
     const existingUser = await User.findOne({
       $or: [
-        { email: normalizedEmail },
-        { phone: normalizedPhone }
+        { email: normalizedEmailVal },
+        { phone: normalizedPhoneVal }
       ]
     });
 
@@ -372,8 +513,8 @@ router.post('/register/request-otp', async (req, res) => {
 
     await PendingSignup.deleteMany({
       $or: [
-        { email: normalizedEmail },
-        { phone: normalizedPhone }
+        { email: normalizedEmailVal },
+        { phone: normalizedPhoneVal }
       ]
     });
 
@@ -382,8 +523,8 @@ router.post('/register/request-otp', async (req, res) => {
 
     const pendingSignup = await PendingSignup.create({
       name,
-      email: normalizedEmail,
-      phone: normalizedPhone,
+      email: normalizedEmailVal,
+      phone: normalizedPhoneVal,
       passwordEncrypted: encryptText(password),
       selfieImageEncrypted: encryptText(selfieImage),
       otpHash,
@@ -391,11 +532,12 @@ router.post('/register/request-otp', async (req, res) => {
     });
 
     await Promise.all([
-      sendOtpToPhone(normalizedPhone, otp),
-      sendOtpToEmail(normalizedEmail, otp)
+      sendOtpToPhone(normalizedPhoneVal, otp),
+      sendOtpToEmail(normalizedEmailVal, otp)
     ]);
 
     return res.status(200).json({
+      success: true,
       message: 'OTP sent to your email and phone number',
       otpToken: pendingSignup._id,
       debugOtp: process.env.NODE_ENV !== 'production' ? otp : undefined
@@ -458,7 +600,6 @@ router.post('/register/verify-otp', async (req, res) => {
 
     await pendingSignup.deleteOne();
 
-    // Save registration selfie as login history
     await LoginHistory.create({
       user: user._id,
       selfieImage,
@@ -470,6 +611,7 @@ router.post('/register/verify-otp', async (req, res) => {
 
     const token = generateToken(user);
     return res.status(201).json({
+      success: true,
       token,
       user: {
         id: user._id,
@@ -485,7 +627,7 @@ router.post('/register/verify-otp', async (req, res) => {
   }
 });
 
-// Forgot Password: Request OTP using email or phone
+// Forgot Password Route
 router.post('/forgot-password/request-otp', async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -495,19 +637,19 @@ router.post('/forgot-password/request-otp', async (req, res) => {
       return res.status(400).json({ message: 'Email or phone is required' });
     }
 
-    const normalizedEmail = normalizeEmail(lookupValue);
-    const normalizedPhone = normalizePhone(lookupValue);
+    const normalizedEmailVal = normalizeEmail(lookupValue);
+    const normalizedPhoneVal = normalizePhone(lookupValue);
 
     const user = await User.findOne({
       $or: [
-        { email: normalizedEmail },
-        { phone: normalizedPhone }
+        { email: normalizedEmailVal },
+        { phone: normalizedPhoneVal }
       ]
     });
 
-    // Prevent account enumeration
     if (!user || !user.password) {
       return res.status(200).json({
+        success: true,
         message: 'If this account exists, an OTP has been sent.'
       });
     }
@@ -536,6 +678,7 @@ router.post('/forgot-password/request-otp', async (req, res) => {
     }
 
     return res.status(200).json({
+      success: true,
       message: `OTP sent to your ${channel}`,
       otpToken: pendingReset._id,
       debugOtp: process.env.NODE_ENV !== 'production' ? otp : undefined
@@ -545,7 +688,6 @@ router.post('/forgot-password/request-otp', async (req, res) => {
   }
 });
 
-// Forgot Password: Verify OTP and set new password
 router.post('/forgot-password/verify-otp', async (req, res) => {
   try {
     const { otpToken, otp, newPassword } = req.body;
@@ -585,13 +727,13 @@ router.post('/forgot-password/verify-otp', async (req, res) => {
     await user.save();
     await pendingReset.deleteOne();
 
-    return res.status(200).json({ message: 'Password reset successful. Please login.' });
+    return res.status(200).json({ success: true, message: 'Password reset successful. Please login.' });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
 });
 
-// Google Routes
+// Google OAuth Routes
 router.get('/google', (req, res, next) => {
   if (!isGoogleOAuthConfigured()) {
     return res.status(503).json({
@@ -619,7 +761,7 @@ router.get('/google/callback', (req, res, next) => {
   })(req, res, next);
 });
 
-// Facebook Routes
+// Facebook OAuth Routes
 router.get('/facebook', passport.authenticate('facebook', { scope: ['email'] }));
 router.get('/facebook/callback',
   passport.authenticate('facebook', { session: false }),
@@ -629,7 +771,7 @@ router.get('/facebook/callback',
   }
 );
 
-// Get Current User
+// Get Current Profile
 router.get('/me', async (req, res) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
@@ -638,9 +780,9 @@ router.get('/me', async (req, res) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'seekhopunjabsecret');
     const user = await User.findById(decoded.id).select('-password');
 
-    res.json(user);
+    return res.json(user);
   } catch (error) {
-    res.status(401).json({ message: 'Invalid token' });
+    return res.status(401).json({ message: 'Invalid token' });
   }
 });
 
