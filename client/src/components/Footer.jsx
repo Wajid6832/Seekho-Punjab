@@ -48,7 +48,7 @@ export default function Footer() {
             <div className="mt-5 space-y-4 text-sm text-primary-300">
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-primary-400 mt-1" />
-                <p>Lahore, Punjab, Pakistan</p>
+                <p>Plot 30, Shershah Block, Garden Town, Lahore.</p>
               </div>
               <div className="flex items-start gap-3">
                 <Mail className="w-5 h-5 text-primary-400 mt-1" />

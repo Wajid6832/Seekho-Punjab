@@ -46,6 +46,7 @@ const courseSchema = new mongoose.Schema({
   tags: [String],
   isPublished: { type: Boolean, default: false },
   isApproved: { type: Boolean, default: false },
+  hasSeededReviews: { type: Boolean, default: false },
   sortOrder: { type: Number, default: 0 }
 }, { timestamps: true });
 

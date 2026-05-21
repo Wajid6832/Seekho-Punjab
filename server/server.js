@@ -162,6 +162,46 @@ async function ensureHotNowCourses() {
       });
       console.log(`✅ Default Instructor created.`);
     }
+
+    // Seed 3 random Pakistani reviews for courses with high ratings (>4.8)
+    const seededNames = [
+      { name: 'Ahmed Khan', location: 'Lahore, Pakistan' },
+      { name: 'Ayesha Ali', location: 'Karachi, Pakistan' },
+      { name: 'Muhammad Bilal', location: 'Islamabad, Pakistan' },
+      { name: 'Sara Malik', location: 'Lahore, Pakistan' },
+      { name: 'Hassan Raza', location: 'Multan, Pakistan' },
+      { name: 'Zainab Sheikh', location: 'Peshawar, Pakistan' },
+      { name: 'Imran Qureshi', location: 'Faisalabad, Pakistan' },
+      { name: 'Nadia Khan', location: 'Sialkot, Pakistan' }
+    ];
+
+    const reviewTexts = [
+      'Outstanding course — well explained and practical.',
+      'Very helpful and detailed. Highly recommended!',
+      'Great instructor, clear examples, learned a lot.',
+      'Excellent material and hands-on projects.',
+      'Top-notch course, perfect for beginners and pros alike.'
+    ];
+
+    const coursesToSeed = await Course.find({ averageRating: { $gt: 4.8 }, hasSeededReviews: { $ne: true } });
+    for (const course of coursesToSeed) {
+      for (let i = 0; i < 3; i++) {
+        const nameObj = seededNames[Math.floor(Math.random() * seededNames.length)];
+        const text = reviewTexts[Math.floor(Math.random() * reviewTexts.length)];
+        const ratingValue = 4.9 + Math.random() * 0.1; // 4.9 - 5.0
+        course.ratings.push({
+          rating: Math.round(ratingValue * 10) / 10,
+          review: `${text} — ${nameObj.name} from ${nameObj.location}`,
+          createdAt: new Date()
+        });
+      }
+      const avg = course.ratings.reduce((s, r) => s + (r.rating || 0), 0) / course.ratings.length;
+      course.averageRating = Math.round(avg * 10) / 10;
+      course.hasSeededReviews = true;
+      await course.save();
+      console.log(`✅ Seeded 3 reviews for course: ${course.title}`);
+    }
+
   } catch (e) {
     console.error("Course seeding error:", e.message);
   }
