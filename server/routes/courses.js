@@ -144,4 +144,26 @@ router.delete('/:id', auth, adminOnly, async (req, res) => {
   }
 });
 
+// Return up to 3 random approved testimonials for a course
+router.get('/:id/reviews', async (req, res) => {
+  try {
+    const testimonials = await Testimonial.aggregate([
+      { $match: { course: mongoose.Types.ObjectId(req.params.id), status: 'approved', isApproved: true } },
+      { $sample: { size: 3 } }
+    ]);
+    await Testimonial.populate(testimonials, { path: 'user', select: 'name' });
+    return res.json({ testimonials });
+  } catch (err) {
+    try {
+      const testimonials = await Testimonial.find({ course: req.params.id, status: 'approved', isApproved: true })
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .populate('user', 'name');
+      return res.json({ testimonials });
+    } catch (e) {
+      return res.status(500).json({ message: e.message });
+    }
+  }
+});
+
 export default router;
