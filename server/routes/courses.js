@@ -2,6 +2,7 @@ import express from 'express';
 import Course from '../models/Course.js';
 import Testimonial from '../models/Testimonial.js';
 import User from '../models/User.js';
+import mongoose from 'mongoose';
 import { auth, adminOnly } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -51,17 +52,28 @@ router.get('/:id', async (req, res) => {
 
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
-    // Also include approved testimonials so they appear in the course ratings section on the frontend
-    const testimonials = await Testimonial.find({ course: course._id, status: 'approved', isApproved: true })
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .populate('user', 'name');
+    // Also include up to 3 random approved testimonials so they appear on the course detail page
+    let testimonials = [];
+    try {
+      testimonials = await Testimonial.aggregate([
+        { $match: { course: mongoose.Types.ObjectId(course._id), status: 'approved', isApproved: true } },
+        { $sample: { size: 3 } }
+      ]);
+      // populate 'user' on aggregated docs
+      await Testimonial.populate(testimonials, { path: 'user', select: 'name' });
+    } catch (e) {
+      // Fallback to a simple query if aggregate fails
+      testimonials = await Testimonial.find({ course: course._id, status: 'approved', isApproved: true })
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .populate('user', 'name');
+    }
 
     const coursePlain = typeof course?.toObject === 'function' ? course.toObject() : course;
     const mappedTestimonialRatings = (testimonials || []).map((t) => ({
       user: t.user || { name: t.name || 'Student' },
       rating: t.rating || 5,
-      review: t.feedback || t.impact || '',
+      review: t.feedback || t.impact || t.review || t.name || '',
       createdAt: t.createdAt
     }));
 
