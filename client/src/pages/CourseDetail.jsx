@@ -329,7 +329,7 @@ export default function CourseDetail() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <h2 className="text-2xl font-semibold text-primary-900">Student reviews</h2>
-                      <p className="text-sm text-primary-500">{(reviews?.length || course.ratings?.length) || 0} reviews</p>
+                      <p className="text-sm text-primary-500">{course.ratings?.length || 0} reviews</p>
                     </div>
                     <div className="inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700">
                       <Star className="w-4 h-4 text-yellow-500" />
@@ -338,23 +338,7 @@ export default function CourseDetail() {
                   </div>
 
                   <div className="mt-6 space-y-5">
-                    {reviews && reviews.length > 0 ? (
-                      reviews.map((t, idx) => (
-                        <div key={idx} className="rounded-3xl bg-primary-50 p-5">
-                          <div className="flex items-center justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-primary-900">{t.user?.name || t.name || 'Student'}</p>
-                              <p className="text-xs text-primary-500">{new Date(t.createdAt).toLocaleDateString()}</p>
-                            </div>
-                            <span className="inline-flex items-center gap-1 text-sm font-semibold text-yellow-500">
-                              <Star className="w-4 h-4" />
-                              {t.rating || 5}
-                            </span>
-                          </div>
-                          <p className="mt-3 text-primary-600">{t.feedback || t.review || t.impact || 'Excellent course!'}</p>
-                        </div>
-                      ))
-                    ) : course.ratings?.length > 0 ? (
+                    {course.ratings?.length > 0 ? (
                       course.ratings.slice(0, 4).map((rating, idx) => (
                         <div key={idx} className="rounded-3xl bg-primary-50 p-5">
                           <div className="flex items-center justify-between gap-3">

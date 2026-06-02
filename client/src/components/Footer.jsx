@@ -56,7 +56,7 @@ export default function Footer() {
               </div>
               <div className="flex items-start gap-3">
                 <Phone className="w-5 h-5 text-primary-400 mt-1" />
-                <p>+92 300 1234567</p>
+                <p>(042) 35198255</p>
               </div>
             </div>
           </div>
